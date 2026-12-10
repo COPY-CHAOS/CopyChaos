@@ -1,0 +1,8 @@
+/build/
+/sourcemap.json
+/*.rbxl.lock
+/*.rbxlx.lock
+.env
+.env.*
+Thumbs.db
+.DS_Store
