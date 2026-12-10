@@ -13,11 +13,13 @@
 | Rojo build | `rojo build --output build/CopyChaos.rbxlx` succeeded. The place contains the expected shared, server, and client folders. |
 | Rojo serve | `http://127.0.0.1:34872/api/rojo` returned HTTP 200 with `CopyChaos` and Rojo 7.7.1 in its metadata. The verification server was stopped afterward. |
 | GitHub CLI | The configured account authenticated successfully against the GitHub API. |
-| GitHub organization | Waiting for the organization name before creating the private `CopyChaos` repository. First push and teammate access are pending. |
+| GitHub organization | GitHub returned HTTP 404 for `COPY_CHAOS`. The Free organization still needs to be created. The private `CopyChaos` repository, first push, and teammate access follow organization setup. |
+
+Local `main` starts at commit `1691dd0` (`Set up Copy Chaos development environment`). It is ready to publish under the confirmed organization.
 
 ### Setup issue
 
-The Rojo plugin install command could not find the Studio registry entry on this machine. The release file was installed using Rojo's documented manual method. A terminal launched before Rokit installation can still use its old PATH. See the README for both recovery steps.
+The Rojo plugin install command could not find the Studio registry entry on this machine. The release file was installed using Rojo's documented manual method. A terminal launched before Rokit installation can still use its old PATH. The README records both recovery steps and the Studio live sync checklist.
 
 ## Task 3 — Build Basic Arena and Player Controls
 

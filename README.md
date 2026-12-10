@@ -27,7 +27,13 @@ New-Item -ItemType Directory -Force build | Out-Null
 rojo build --output build/CopyChaos.rbxlx
 ```
 
-To sync code changes into an open place, run `rojo serve` from the repository and connect with the **Rojo** plugin in Studio. The project listens at `127.0.0.1:34872`. Open a local test place for branch work and stop the server with Ctrl+C when finished. [Rojo build and sync guide](https://rojo.space/docs/v7/getting-started/new-game/)
+### Verify the Rojo plugin in Studio
+
+1. Run `rojo serve` in the repository and leave it running. The project listens at `127.0.0.1:34872`.
+2. In Roblox Studio, open a fresh Baseplate for this check. On the **Plugins** tab, open **Rojo**.
+3. Connect on port `34872`. If Studio shows a preview, confirm it lists `CopyChaos` and apply the changes to the test place.
+4. In **Explorer**, expand the three service paths in the table below. If the plugin shows a connection and the three folders appear, live sync is verified.
+5. Disconnect Rojo and close the test place. Stop the terminal server with Ctrl+C when finished. [Rojo build and sync guide](https://rojo.space/docs/v7/getting-started/new-game/)
 
 ## Structure
 
@@ -43,4 +49,4 @@ To sync code changes into an open place, run `rojo serve` from the repository an
 
 Host the repository in the team's GitHub organization as a private repository. Use short branches and pull requests for code changes. Each developer tests their branch in a local place. One developer syncs reviewed `main` into the shared private Studio place for Team Test. Manage place access under **Collaborate** in Studio and repository access through the organization. [GitHub repository access](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/managing-teams-and-people-with-access-to-your-repository) · [Roblox collaboration](https://create.roblox.com/docs/projects/collaboration)
 
-See [DEVELOPMENT.md](DEVELOPMENT.md) for the current feature status, verification results, and pending work.
+See [DEVELOPMENT.md](DEVELOPMENT.md) for verification results and current blockers. [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) captures the game design, architecture, and roadmap for future development sessions.
