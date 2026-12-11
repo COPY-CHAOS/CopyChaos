@@ -1,12 +1,14 @@
 --!strict
 
-type SelectionHandler = (Player) -> ()
-type ClearHandler = () -> ()
+type SelectHandler = (Player) -> ()
+type VoidHandler = () -> ()
 
-type Hud = {
-	render: ({ Player }, Player?) -> (),
-	onSelect: (SelectionHandler) -> (),
-	onClear: (ClearHandler) -> (),
+export type Hud = {
+	render: ({ Player }, Player?, string?, number, string?) -> (),
+	onSelect: (SelectHandler) -> (),
+	onClear: (VoidHandler) -> (),
+	onCopy: (VoidHandler) -> (),
+	onDisconnect: (VoidHandler) -> (),
 }
 
 local CopyHud = {}
@@ -17,6 +19,7 @@ local SELECTED_COLOR = Color3.fromRGB(27, 88, 88)
 local TEXT_COLOR = Color3.fromRGB(241, 244, 255)
 local MUTED_COLOR = Color3.fromRGB(190, 202, 224)
 local ACCENT_COLOR = Color3.fromRGB(122, 242, 229)
+local DISCONNECT_COLOR = Color3.fromRGB(139, 50, 65)
 
 local function roundCorners(parent: GuiObject, radius: number)
 	local corner = Instance.new("UICorner")
@@ -24,24 +27,26 @@ local function roundCorners(parent: GuiObject, radius: number)
 	corner.Parent = parent
 end
 
-local function makeLabel(parent: GuiObject, text: string, textSize: number, color: Color3): TextLabel
+local function makeLabel(parent: GuiObject, name: string, text: string, size: number, color: Color3): TextLabel
 	local label = Instance.new("TextLabel")
+	label.Name = name
 	label.BackgroundTransparency = 1
 	label.Font = Enum.Font.GothamMedium
 	label.Text = text
 	label.TextColor3 = color
-	label.TextSize = textSize
+	label.TextSize = size
 	label.TextTruncate = Enum.TextTruncate.AtEnd
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.Parent = parent
 	return label
 end
 
-local function makeButton(parent: GuiObject, text: string): TextButton
+local function makeButton(parent: GuiObject, name: string, text: string, color: Color3): TextButton
 	local button = Instance.new("TextButton")
-	button.BackgroundColor3 = ROW_COLOR
+	button.Name = name
+	button.BackgroundColor3 = color
 	button.BorderSizePixel = 0
-	button.Font = Enum.Font.GothamMedium
+	button.Font = Enum.Font.GothamBold
 	button.Text = text
 	button.TextColor3 = TEXT_COLOR
 	button.TextSize = 15
@@ -58,10 +63,10 @@ function CopyHud.mount(playerGui: PlayerGui): Hud
 	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 
 	local panel = Instance.new("Frame")
-	panel.Name = "SelectionPanel"
+	panel.Name = "CopyPanel"
 	panel.AnchorPoint = Vector2.new(0.5, 0)
 	panel.Position = UDim2.new(0.5, 0, 0, 12)
-	panel.Size = UDim2.new(1, -24, 0, 226)
+	panel.Size = UDim2.new(1, -24, 0, 320)
 	panel.BackgroundColor3 = PANEL_COLOR
 	panel.BackgroundTransparency = 0.07
 	panel.BorderSizePixel = 0
@@ -69,31 +74,46 @@ function CopyHud.mount(playerGui: PlayerGui): Hud
 	roundCorners(panel, 12)
 
 	local limits = Instance.new("UISizeConstraint")
-	limits.MaxSize = Vector2.new(312, 226)
+	limits.MaxSize = Vector2.new(340, 320)
 	limits.Parent = panel
 
-	local title = makeLabel(panel, "Nearby players", 20, TEXT_COLOR)
+	local title = makeLabel(panel, "Title", "COPY CHAOS", 20, TEXT_COLOR)
 	title.Font = Enum.Font.GothamBold
 	title.Position = UDim2.fromOffset(12, 8)
 	title.Size = UDim2.new(1, -24, 0, 28)
 
-	local selectedLabel = makeLabel(panel, "No player selected", 14, MUTED_COLOR)
-	selectedLabel.Name = "SelectedPlayer"
-	selectedLabel.Position = UDim2.fromOffset(12, 43)
-	selectedLabel.Size = UDim2.new(1, -88, 0, 34)
+	local targetLabel = makeLabel(panel, "CurrentTarget", "Not copying", 14, MUTED_COLOR)
+	targetLabel.Position = UDim2.fromOffset(12, 42)
+	targetLabel.Size = UDim2.new(1, -24, 0, 24)
 
-	local clearButton = makeButton(panel, "Clear")
-	clearButton.Name = "ClearSelection"
+	local followerLabel = makeLabel(panel, "FollowerCount", "Followers: 0", 13, MUTED_COLOR)
+	followerLabel.Position = UDim2.fromOffset(12, 66)
+	followerLabel.Size = UDim2.new(1, -24, 0, 20)
+
+	local copyButton = makeButton(panel, "Copy", "Copy Selected", SELECTED_COLOR)
+	copyButton.Position = UDim2.fromOffset(12, 92)
+	copyButton.Size = UDim2.new(0.5, -18, 0, 40)
+
+	local disconnectButton = makeButton(panel, "Disconnect", "Disconnect", DISCONNECT_COLOR)
+	disconnectButton.Position = UDim2.new(0.5, 6, 0, 92)
+	disconnectButton.Size = UDim2.new(0.5, -18, 0, 40)
+	disconnectButton.Visible = false
+
+	local selectedLabel = makeLabel(panel, "SelectedPlayer", "Select a nearby player", 13, MUTED_COLOR)
+	selectedLabel.Position = UDim2.fromOffset(12, 136)
+	selectedLabel.Size = UDim2.new(1, -24, 0, 22)
+
+	local clearButton = makeButton(panel, "ClearSelection", "Clear", ROW_COLOR)
 	clearButton.AnchorPoint = Vector2.new(1, 0)
-	clearButton.Position = UDim2.new(1, -12, 0, 38)
-	clearButton.Size = UDim2.fromOffset(64, 44)
+	clearButton.Position = UDim2.new(1, -12, 0, 132)
+	clearButton.Size = UDim2.fromOffset(58, 30)
 
 	local list = Instance.new("ScrollingFrame")
 	list.Name = "PlayerList"
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
-	list.Position = UDim2.fromOffset(12, 86)
-	list.Size = UDim2.new(1, -24, 1, -98)
+	list.Position = UDim2.fromOffset(12, 164)
+	list.Size = UDim2.new(1, -24, 1, -194)
 	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	list.CanvasSize = UDim2.fromOffset(0, 0)
 	list.ScrollingDirection = Enum.ScrollingDirection.Y
@@ -106,40 +126,58 @@ function CopyHud.mount(playerGui: PlayerGui): Hud
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = list
 
-	local emptyLabel = makeLabel(panel, "No players in range", 14, MUTED_COLOR)
-	emptyLabel.Position = UDim2.fromOffset(12, 88)
-	emptyLabel.Size = UDim2.new(1, -24, 0, 30)
+	local emptyLabel = makeLabel(panel, "Empty", "No players in range", 13, MUTED_COLOR)
+	emptyLabel.Position = UDim2.fromOffset(12, 169)
+	emptyLabel.Size = UDim2.new(1, -24, 0, 25)
+
+	local noticeLabel = makeLabel(panel, "Notice", "", 12, Color3.fromRGB(255, 183, 112))
+	noticeLabel.Position = UDim2.fromOffset(12, 294)
+	noticeLabel.Size = UDim2.new(1, -24, 0, 18)
 
 	local rows: { [Player]: TextButton? } = {}
-	local selectHandler: SelectionHandler? = nil
-	local clearHandler: ClearHandler? = nil
+	local selectHandler: SelectHandler? = nil
+	local clearHandler: VoidHandler? = nil
+	local copyHandler: VoidHandler? = nil
+	local disconnectHandler: VoidHandler? = nil
+
 	clearButton.Activated:Connect(function()
-		if clearHandler then
-			clearHandler()
-		end
+		if clearHandler then clearHandler() end
+	end)
+	copyButton.Activated:Connect(function()
+		if copyHandler then copyHandler() end
+	end)
+	disconnectButton.Activated:Connect(function()
+		if disconnectHandler then disconnectHandler() end
 	end)
 
-	local function render(nearby: { Player }, selected: Player?)
-		selectedLabel.Text = if selected then "Selected: " .. selected.Name else "No player selected"
+	local function render(nearby: { Player }, selected: Player?, currentTargetName: string?, followerCount: number, notice: string?)
+		targetLabel.Text = if currentTargetName then "Copying: " .. currentTargetName else "Not copying"
+		targetLabel.TextColor3 = if currentTargetName then ACCENT_COLOR else MUTED_COLOR
+		followerLabel.Text = string.format("Followers: %d", followerCount)
+		disconnectButton.Visible = currentTargetName ~= nil
+		selectedLabel.Text = if selected then "Selected: " .. selected.Name else "Select a nearby player"
 		selectedLabel.TextColor3 = if selected then ACCENT_COLOR else MUTED_COLOR
+		copyButton.Text = if currentTargetName then "Switch Target" else "Copy Selected"
+		copyButton.Active = selected ~= nil
+		copyButton.AutoButtonColor = selected ~= nil
+		copyButton.BackgroundTransparency = if selected then 0 else 0.45
 		clearButton.Visible = selected ~= nil
 		emptyLabel.Visible = #nearby == 0
+		noticeLabel.Text = notice or ""
 
 		local present: { [Player]: boolean } = {}
 		for index, player in nearby do
 			present[player] = true
 			local row = rows[player]
 			if not row then
-				row = makeButton(list, player.Name)
-				row.Name = "Player_" .. tostring(player.UserId)
-				row.Size = UDim2.new(1, -6, 0, 44)
+				row = makeButton(list, "Player_" .. tostring(player.UserId), player.Name, ROW_COLOR)
+				row.Size = UDim2.new(1, -6, 0, 38)
 				row.Activated:Connect(function()
-					if selectHandler then
-						selectHandler(player)
-					end
+					if selectHandler then selectHandler(player) end
 				end)
 				rows[player] = row
 			end
+			row.Text = player.Name
 			row.LayoutOrder = index
 			row.BackgroundColor3 = if player == selected then SELECTED_COLOR else ROW_COLOR
 		end
@@ -155,12 +193,10 @@ function CopyHud.mount(playerGui: PlayerGui): Hud
 	screen.Parent = playerGui
 	return {
 		render = render,
-		onSelect = function(handler: SelectionHandler)
-			selectHandler = handler
-		end,
-		onClear = function(handler: ClearHandler)
-			clearHandler = handler
-		end,
+		onSelect = function(handler: SelectHandler) selectHandler = handler end,
+		onClear = function(handler: VoidHandler) clearHandler = handler end,
+		onCopy = function(handler: VoidHandler) copyHandler = handler end,
+		onDisconnect = function(handler: VoidHandler) disconnectHandler = handler end,
 	}
 end
 

@@ -1,0 +1,533 @@
+--!strict
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local shared = ReplicatedStorage:WaitForChild("CopyChaos"):WaitForChild("Shared")
+local CopyConfig = require(shared:WaitForChild("CopyConfig") :: ModuleScript)
+local CopyProtocol = require(shared:WaitForChild("CopyProtocol") :: ModuleScript)
+
+type MovementSample = {
+	characterGeneration: number,
+	sequence: number,
+	direction: Vector3,
+	mode: "Walk" | "Run",
+	jumpId: number,
+	jumpEventId: number?,
+	receivedAt: number,
+}
+
+type PlayerState = {
+	target: Player?,
+	generation: number,
+	sequence: number,
+	jumpId: number,
+	lastSeenJumpEventId: number,
+	acceptedJumpEventId: number,
+	lastJumpEventAt: number,
+	sample: MovementSample?,
+	lastCopyAt: number,
+	lastRequestId: number,
+	lastSyncAt: number,
+	lastDisconnectAckAt: number,
+	windowStartedAt: number,
+	samplesInWindow: number,
+	connections: { RBXScriptConnection },
+	characterDeathConnection: RBXScriptConnection?,
+	lastAppliedJumpId: number,
+	resolvedLeaderUserId: number?,
+}
+
+local CopyService = {}
+
+local states: { [Player]: PlayerState } = {}
+local actionRemote: RemoteEvent
+local stateRemote: RemoteEvent
+local movementRemote: UnreliableRemoteEvent
+local beamsFolder: Folder
+
+local function isFinite(value: number): boolean
+	return value == value and value > -math.huge and value < math.huge
+end
+
+local function isPositiveInteger(value: any): boolean
+	return typeof(value) == "number" and isFinite(value) and value % 1 == 0 and value > 0 and value <= 2147483647
+end
+
+local function isValidUserId(value: any): boolean
+	-- Studio can assign zero or negative UserIds to local test players. A value is
+	-- accepted only if it resolves to a different live Player below.
+	return typeof(value) == "number" and isFinite(value) and value % 1 == 0 and math.abs(value) <= 2147483647
+end
+
+local function getLiveCharacter(player: Player): (Model?, Humanoid?, BasePart?)
+	local character = player.Character
+	if player.Parent ~= Players or not character or not character:IsDescendantOf(Workspace) then
+		return nil, nil, nil
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not humanoid or humanoid.Health <= 0 or not root or not root:IsA("BasePart") then
+		return nil, nil, nil
+	end
+	return character, humanoid, root
+end
+
+local function targetId(state: PlayerState): number?
+	return if state.target then state.target.UserId else nil
+end
+
+local function followerCount(player: Player): number
+	local count = 0
+	for _, state in states do
+		if state.target == player then count += 1 end
+	end
+	return count
+end
+
+local function sendState(player: Player, requestId: number?, accepted: boolean?, reason: string?)
+	local state = states[player]
+	if not state or player.Parent ~= Players then return end
+	stateRemote:FireClient(player, {
+		requestId = requestId,
+		accepted = accepted,
+		reason = reason,
+		targetUserId = targetId(state),
+		followerCount = followerCount(player),
+		characterGeneration = state.generation,
+	})
+end
+
+local function sendUnsolicited(player: Player)
+	sendState(player, nil, nil, nil)
+end
+
+local function destroyBeam(follower: Player)
+	local beamName = "CopyLine_" .. tostring(follower.UserId)
+	local beam = beamsFolder:FindFirstChild(beamName)
+	if beam then
+		local typedBeam = beam :: Beam
+		local first = typedBeam.Attachment0
+		local second = typedBeam.Attachment1
+		typedBeam:Destroy()
+		if first then first:Destroy() end
+		if second then second:Destroy() end
+	end
+	local _, _, root = getLiveCharacter(follower)
+	if root then
+		for _, suffix in { "Follower_", "Target_" } do
+			local orphan = root:FindFirstChild("CopyLine" .. suffix .. tostring(follower.UserId))
+			if orphan then orphan:Destroy() end
+		end
+	end
+end
+
+local function createBeam(follower: Player, target: Player)
+	local _, _, followerRoot = getLiveCharacter(follower)
+	local _, _, targetRoot = getLiveCharacter(target)
+	if not followerRoot or not targetRoot then return end
+
+	destroyBeam(follower)
+	local attachment0 = Instance.new("Attachment")
+	attachment0.Name = "CopyLineFollower_" .. tostring(follower.UserId)
+	attachment0.Parent = followerRoot
+	local attachment1 = Instance.new("Attachment")
+	attachment1.Name = "CopyLineTarget_" .. tostring(follower.UserId)
+	attachment1.Parent = targetRoot
+	local beam = Instance.new("Beam")
+	beam.Name = "CopyLine_" .. tostring(follower.UserId)
+	beam.Attachment0 = attachment0
+	beam.Attachment1 = attachment1
+	beam.Width0 = 0.16
+	beam.Width1 = 0.16
+	beam.FaceCamera = true
+	beam.LightEmission = 0.65
+	beam.Color = ColorSequence.new(Color3.fromHSV((follower.UserId % 360) / 360, 0.9, 1))
+	beam.Parent = beamsFolder
+end
+
+local function setAutomaticOwnership(player: Player)
+	local _, _, root = getLiveCharacter(player)
+	if root then
+		pcall(function() root:SetNetworkOwnershipAuto() end)
+	end
+end
+
+local function setServerOwnership(player: Player)
+	local _, _, root = getLiveCharacter(player)
+	if root then
+		pcall(function() root:SetNetworkOwner(nil) end)
+	end
+end
+
+local function clearEdge(follower: Player): Player?
+	local state = states[follower]
+	if not state or not state.target then return nil end
+	local oldTarget = state.target
+	state.target = nil
+	state.sample = nil
+	state.resolvedLeaderUserId = nil
+	state.lastAppliedJumpId = state.jumpId
+	destroyBeam(follower)
+	local _, humanoid = getLiveCharacter(follower)
+	if humanoid then
+		humanoid:Move(Vector3.zero, false)
+		humanoid.WalkSpeed = CopyConfig.WalkSpeed
+	end
+	setAutomaticOwnership(follower)
+	return oldTarget
+end
+
+local function sendCount(player: Player?)
+	if player then sendUnsolicited(player) end
+end
+
+local function wouldCreateCycle(follower: Player, candidate: Player): boolean
+	local current: Player? = candidate
+	local seen: { [Player]: boolean } = {}
+	while current do
+		if current == follower or seen[current] then return true end
+		seen[current] = true
+		local state = states[current]
+		current = if state then state.target else nil
+	end
+	return false
+end
+
+local function setTarget(follower: Player, candidate: Player?): Player?
+	local state = states[follower]
+	if not state then return nil end
+	local oldTarget = state.target
+	if oldTarget == candidate then return oldTarget end
+	if oldTarget then destroyBeam(follower) end
+	state.target = candidate
+	state.sample = nil
+	state.resolvedLeaderUserId = nil
+	state.lastAppliedJumpId = state.jumpId
+	if candidate then
+		setServerOwnership(follower)
+		createBeam(follower, candidate)
+	else
+		setAutomaticOwnership(follower)
+	end
+	return oldTarget
+end
+
+local function validateCopyRequest(follower: Player, targetUserId: any): (Player?, string?)
+	if not isValidUserId(targetUserId) then return nil, "Invalid target." end
+	local candidate: Player? = nil
+	for _, player in Players:GetPlayers() do
+		if player.UserId == targetUserId then
+			candidate = player
+			break
+		end
+	end
+	if not candidate or candidate == follower then return nil, "Invalid target." end
+	local _, _, followerRoot = getLiveCharacter(follower)
+	local _, _, targetRoot = getLiveCharacter(candidate)
+	if not followerRoot or not targetRoot then return nil, "Both players must be alive." end
+	if (followerRoot.Position - targetRoot.Position).Magnitude > CopyConfig.CopyRange then
+		return nil, "Target is out of range."
+	end
+	if wouldCreateCycle(follower, candidate) then return nil, "Copying would create a loop." end
+	return candidate, nil
+end
+
+local function onAction(player: Player, requestId: any, action: any, requestedTargetUserId: any)
+	local state = states[player]
+	if not state then return end
+	if not isPositiveInteger(requestId) or requestId <= state.lastRequestId then return end
+	state.lastRequestId = requestId
+	if action ~= "Copy" and action ~= "Disconnect" and action ~= "Sync" then
+		sendState(player, requestId, false, "Invalid action.")
+		return
+	end
+	if action == "Sync" then
+		if requestedTargetUserId ~= nil then
+			sendState(player, requestId, false, "Invalid sync request.")
+			return
+		end
+		local now = os.clock()
+		if now - state.lastSyncAt < 0.25 then return end
+		state.lastSyncAt = now
+		sendState(player, requestId, true, nil)
+		return
+	end
+	if action == "Disconnect" then
+		if requestedTargetUserId ~= nil then
+			sendState(player, requestId, false, "Invalid disconnect request.")
+			return
+		end
+		local hadTarget = state.target ~= nil
+		local oldTarget = clearEdge(player)
+		local now = os.clock()
+		-- Always acknowledge a real detach immediately. Idle repeated requests need
+		-- no response every packet, which bounds reliable acknowledgement spam.
+		if hadTarget or now - state.lastDisconnectAckAt >= 0.25 then
+			state.lastDisconnectAckAt = now
+			sendState(player, requestId, true, nil)
+		end
+		sendCount(oldTarget)
+		return
+	end
+
+	local now = os.clock()
+	if now - state.lastCopyAt < CopyConfig.CopyRequestCooldown then
+		sendState(player, requestId, false, "Please wait before switching targets.")
+		return
+	end
+	state.lastCopyAt = now
+	local candidate, reason = validateCopyRequest(player, requestedTargetUserId)
+	if not candidate then
+		sendState(player, requestId, false, reason)
+		return
+	end
+	local oldTarget = setTarget(player, candidate)
+	sendState(player, requestId, true, nil)
+	sendCount(oldTarget)
+	sendCount(candidate)
+end
+
+local function validDirection(value: any): Vector3?
+	if typeof(value) ~= "Vector3" or not isFinite(value.X) or not isFinite(value.Y) or not isFinite(value.Z) then
+		return nil
+	end
+	if math.abs(value.Y) > 0.1 then return nil end
+	local horizontal = Vector3.new(value.X, 0, value.Z)
+	if horizontal.Magnitude > CopyConfig.MaxDirectionMagnitude then return nil end
+	return if horizontal.Magnitude > 1 then horizontal.Unit else horizontal
+end
+
+local function onMovement(player: Player, generation: any, sequence: any, direction: any, mode: any, jumpId: any, jumpEventId: any)
+	local state = states[player]
+	if not state or state.target then return end
+	if not isPositiveInteger(generation) or generation ~= state.generation then return end
+	if not isPositiveInteger(sequence) or sequence <= state.sequence then return end
+	if typeof(jumpId) ~= "number" or not isFinite(jumpId) or jumpId % 1 ~= 0 or jumpId < 0 or jumpId > 2147483647 then return end
+	if typeof(jumpEventId) ~= "number" or not isFinite(jumpEventId) or jumpEventId % 1 ~= 0 or jumpEventId < 0 or jumpEventId > 2147483647 then return end
+	if jumpId < state.jumpId or (mode ~= "Walk" and mode ~= "Run") then return end
+	if jumpEventId ~= 0 and (jumpEventId ~= jumpId or jumpEventId < state.lastSeenJumpEventId) then return end
+	local horizontal = validDirection(direction)
+	if not horizontal then return end
+	local _, humanoid = getLiveCharacter(player)
+	if not humanoid then return end
+
+	local now = os.clock()
+	if now - state.windowStartedAt >= 1 then
+		state.windowStartedAt = now
+		state.samplesInWindow = 0
+	end
+	state.samplesInWindow += 1
+	if state.samplesInWindow > CopyConfig.MaxMovementSamplesPerSecond then return end
+	local sequenceGap = sequence - state.sequence
+	state.sequence = sequence
+	state.jumpId = jumpId
+	if jumpEventId > state.lastSeenJumpEventId then
+		state.lastSeenJumpEventId = jumpEventId
+		local maxJumpSequenceGap = CopyConfig.JumpRetransmitSamples + 1
+		if sequenceGap <= maxJumpSequenceGap and now - state.lastJumpEventAt >= CopyConfig.JumpEventCooldown then
+			state.acceptedJumpEventId = jumpEventId
+			state.lastJumpEventAt = now
+		end
+	end
+	humanoid.WalkSpeed = if mode == "Run" then CopyConfig.RunSpeed else CopyConfig.WalkSpeed
+	state.sample = {
+		characterGeneration = generation,
+		sequence = sequence,
+		direction = horizontal,
+		mode = mode,
+		jumpId = jumpId,
+		jumpEventId = if jumpEventId > 0 and state.acceptedJumpEventId == jumpEventId then jumpEventId else nil,
+		receivedAt = now,
+	}
+end
+
+local function resolveLeader(start: Player): Player?
+	local current = start
+	local seen: { [Player]: boolean } = {}
+	for _ = 1, #Players:GetPlayers() + 1 do
+		if seen[current] then return nil end
+		seen[current] = true
+		local state = states[current]
+		if not state then return nil end
+		if not state.target then return current end
+		if not getLiveCharacter(state.target) then return nil end
+		current = state.target
+	end
+	return nil
+end
+
+local function onHeartbeat()
+	local now = os.clock()
+	for follower, state in states do
+		if not state.target then continue end
+		local _, humanoid = getLiveCharacter(follower)
+		if not humanoid then continue end
+		local leader = resolveLeader(follower)
+		local leaderState = if leader then states[leader] else nil
+		local sample = if leaderState then leaderState.sample else nil
+		if not leader or not leaderState or not sample or sample.characterGeneration ~= leaderState.generation or now - sample.receivedAt > CopyConfig.StaleMovementTimeout then
+			humanoid:Move(Vector3.zero, false)
+			if leaderState and leaderState.sample then state.lastAppliedJumpId = leaderState.sample.jumpId end
+			continue
+		end
+
+		if state.resolvedLeaderUserId ~= leader.UserId then
+			state.resolvedLeaderUserId = leader.UserId
+			state.lastAppliedJumpId = sample.jumpId
+		end
+		humanoid.WalkSpeed = if sample.mode == "Run" then CopyConfig.RunSpeed else CopyConfig.WalkSpeed
+		humanoid:Move(sample.direction, false)
+		local jumpEventId = sample.jumpEventId
+		if jumpEventId and jumpEventId > state.lastAppliedJumpId then
+			-- Consume at first observation. If the follower is airborne, discard this
+			-- edge so a retransmitted ID cannot fire much later on landing.
+			state.lastAppliedJumpId = jumpEventId
+			if humanoid.FloorMaterial ~= Enum.Material.Air then
+				humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+			end
+		end
+	end
+end
+
+local function clearRelations(player: Player)
+	local oldTarget = clearEdge(player)
+	sendCount(oldTarget)
+	for follower, state in states do
+		if state.target == player then
+			clearEdge(follower)
+			sendUnsolicited(follower)
+		end
+	end
+	local state = states[player]
+	if state then
+		state.sample = nil
+		state.sequence = 0
+		state.jumpId = 0
+		state.lastSeenJumpEventId = 0
+		state.acceptedJumpEventId = 0
+		state.lastJumpEventAt = -math.huge
+		state.resolvedLeaderUserId = nil
+	end
+	if player.Parent == Players then sendUnsolicited(player) end
+end
+
+local function bindPlayer(player: Player)
+	if states[player] then return end
+	local state: PlayerState = {
+		target = nil,
+		generation = 0,
+		sequence = 0,
+		jumpId = 0,
+		lastSeenJumpEventId = 0,
+		acceptedJumpEventId = 0,
+		lastJumpEventAt = -math.huge,
+		sample = nil,
+		lastCopyAt = -math.huge,
+		lastRequestId = 0,
+		lastSyncAt = -math.huge,
+		lastDisconnectAckAt = -math.huge,
+		windowStartedAt = os.clock(),
+		samplesInWindow = 0,
+		connections = {},
+		characterDeathConnection = nil,
+		lastAppliedJumpId = 0,
+		resolvedLeaderUserId = nil,
+	}
+	states[player] = state
+
+	local function onCharacterAdded(character: Model)
+		clearRelations(player)
+		if state.characterDeathConnection then
+			state.characterDeathConnection:Disconnect()
+			state.characterDeathConnection = nil
+		end
+		state.generation += 1
+		state.sequence = 0
+		state.jumpId = 0
+		state.lastSeenJumpEventId = 0
+		state.acceptedJumpEventId = 0
+		state.lastJumpEventAt = -math.huge
+		state.sample = nil
+		state.lastAppliedJumpId = 0
+		state.resolvedLeaderUserId = nil
+		local humanoid = character:WaitForChild("Humanoid", 10)
+		if humanoid and humanoid:IsA("Humanoid") then
+			state.characterDeathConnection = humanoid.Died:Connect(function()
+				clearRelations(player)
+			end)
+		end
+		task.defer(function()
+			if player.Parent == Players and player.Character == character then sendUnsolicited(player) end
+		end)
+	end
+
+	table.insert(state.connections, player.CharacterAdded:Connect(onCharacterAdded))
+	table.insert(state.connections, player.CharacterRemoving:Connect(function()
+		clearRelations(player)
+		if state.characterDeathConnection then
+			state.characterDeathConnection:Disconnect()
+			state.characterDeathConnection = nil
+		end
+	end))
+	if player.Character then task.spawn(onCharacterAdded, player.Character) end
+end
+
+local function unbindPlayer(player: Player)
+	clearRelations(player)
+	local state = states[player]
+	if state then
+		for _, connection in state.connections do connection:Disconnect() end
+		if state.characterDeathConnection then state.characterDeathConnection:Disconnect() end
+		states[player] = nil
+	end
+	for follower, followerState in states do
+		if followerState.target == player then
+			clearEdge(follower)
+			sendUnsolicited(follower)
+		end
+	end
+end
+
+local function ensureRemote(folder: Folder, name: string, className: string): Instance
+	local instance = folder:FindFirstChild(name)
+	if instance then
+		assert(instance.ClassName == className, "Copy Chaos remote has incorrect class: " .. name)
+		return instance
+	end
+	instance = Instance.new(className)
+	instance.Name = name
+	instance.Parent = folder
+	return instance
+end
+
+function CopyService.start()
+	local root = ReplicatedStorage:WaitForChild("CopyChaos") :: Folder
+	local remotes = root:FindFirstChild("Remotes") :: Folder?
+	if not remotes then
+		remotes = Instance.new("Folder")
+		remotes.Name = "Remotes"
+		remotes.Parent = root
+	end
+	local folder = remotes :: Folder
+	actionRemote = ensureRemote(folder, CopyProtocol.ActionRemoteName, "RemoteEvent") :: RemoteEvent
+	stateRemote = ensureRemote(folder, CopyProtocol.StateRemoteName, "RemoteEvent") :: RemoteEvent
+	movementRemote = ensureRemote(folder, CopyProtocol.MovementRemoteName, "UnreliableRemoteEvent") :: UnreliableRemoteEvent
+
+	local existing = Workspace:FindFirstChild("CopyChaosConnections")
+	if existing and existing:IsA("Folder") then existing:Destroy() end
+	beamsFolder = Instance.new("Folder")
+	beamsFolder.Name = "CopyChaosConnections"
+	beamsFolder.Parent = Workspace
+
+	actionRemote.OnServerEvent:Connect(onAction)
+	movementRemote.OnServerEvent:Connect(onMovement)
+	Players.PlayerAdded:Connect(bindPlayer)
+	Players.PlayerRemoving:Connect(unbindPlayer)
+	for _, player in Players:GetPlayers() do bindPlayer(player) end
+	RunService.Heartbeat:Connect(onHeartbeat)
+end
+
+return CopyService

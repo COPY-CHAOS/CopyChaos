@@ -48,4 +48,29 @@ The arena supports 12 players. Set the place capacity accordingly for a shared p
 
 ## Multiplayer verification
 
-The owner confirmed both clients passed WASD movement, Spacebar jumping, right-click camera orbit, and mouse-wheel zoom. Selection is client-local and clears on explicit Clear, range loss, reset, and target exit. Rojo live updates and reversion passed. Touch layout remains unchecked. Copying, switching, disconnect, chains, and colored follower lines have not been implemented. The four-client chain check follows successful two-player copying tests.
+The owner confirmed both clients passed WASD movement, Spacebar jumping, right-click camera orbit, and mouse-wheel zoom. Selection is client-local and clears on explicit Clear, range loss, reset, and target exit. Rojo live updates and reversion passed. Touch layout remains unchecked.
+
+## Task 4 — Real-time movement copying (prototype)
+
+### Implemented
+
+- `CopyProtocol` defines reliable `CopyAction` and `CopyState` messages plus an `UnreliableRemoteEvent` for movement samples. `CopyConfig` centralizes copy range, 20 Hz sampling, the 30 samples/second cap, stale timeout, walk/run speeds, copy cooldown, three-sample jump retransmission, and a server-side jump-event cooldown.
+- `CopyService` validates monotonic request IDs, action types, live target identity, self-copy, character health, range, direction bounds, movement mode, sample generation/sequence, jump counters/events, and movement sample rate. It owns the one-target graph and refuses cycles. It resolves chains to their independent movement source and applies direction with `Humanoid:Move()` without copying position. The server sets follower network ownership, clears stale direction, discards jump edges first observed while airborne, rejects event packets outside the retransmit sequence window, rate-limits new jump IDs, and clears links on death, reset, or player exit. Sync and idle Disconnect acknowledgements are throttled; connected detach remains immediate.
+- The client reports horizontal world movement direction, walk/run state, a monotonic jump counter, and a jump event ID for only the configured retransmit samples. It suppresses local movement/jump input while copying, adds Left Shift run, and restores controls immediately when Disconnect is pressed. Detached unsolicited state resolves a pending Disconnect without allowing older acknowledgements to restore stale links. The HUD includes Copy/Switch Target, Disconnect, selected/current target, follower count, and validation feedback. `CopyService` adds a colored Beam between each follower and their direct target.
+- Studio test players may have zero or negative UserIds. Target resolution therefore accepts only a bounded integral ID that matches a different currently registered Player; it does not trust a client-supplied Player instance.
+
+### Verification and pending work
+
+| Check | Result |
+| --- | --- |
+| Rojo build | `rojo build --output build/CopyChaos-prototype.rbxlx` succeeded after the jump, cooldown, and acknowledgement fixes. Rojo packages the current source but does not compile Luau. |
+| Diff hygiene | `git diff --check` passed. |
+| Jump review | Independent debug, server, client, test, and final-review passes traced the delayed jump to the server leaving a jump ID pending while the follower was airborne, combined with the client repeating that ID indefinitely. The fix separates the monotonic counter from a three-sample event ID, consumes each event on first observation, rejects event packets whose sequence gap exceeds the retry window, and applies a 0.2-second server cooldown. The final reviewer also identified and we fixed a disconnect-ack race by advancing the ack watermark when detached unsolicited state clears a pending disconnect. |
+| Two-client Studio launch | An earlier fresh build containing the primary jump-event fix opened in Studio and Server & Clients mode was selected. Studio created a server window but did not create either client after roughly 20 seconds; no gameplay cases ran. The final acknowledgement and cooldown edits were subsequently rebuilt but not launched in Studio. |
+| Earlier Copy/Disconnect UI check | An earlier pre-fix two-client session showed `Copying: Player1`; pressing Disconnect immediately changed the HUD to `Not copying`. This evidence does not validate the current jump fix or movement behavior. |
+| Jump and movement cases | Normal jump, moving jump, repeated jump, airborne follower, Disconnect during jump, target switch during jump, packet drop/delay, and duplicate/stale jump cases remain unverified in Studio. The local two-client launch did not produce client windows. |
+| Direction/run, beam, chains, cycles, lifecycle | Not verified in Studio on the current source. Static inspection confirms the intended paths, but actual gameplay remains required. |
+| Runtime logs | Studio displayed the existing asset-type warning (`rbxassetid://203785492`); no CopyService-specific runtime error was captured in the visible Output panel. |
+| Toolchain | Rojo 7.7.1 is available; Luau CLI/analyzer and a test runner were not found. `rojo build` is a packaging check, not a Luau compilation or runtime test. |
+
+Before treating movement copy as playable, resolve Studio's local client-launch failure and run two clients on the latest build. Check all cases above, hold WASD/Left Shift/Space on the leader while confirming the follower retains its position, inspect Disconnect restoration and direct-target Beam, then run four clients for a chain and attempted loop. No latest-build multiplayer movement-copy pass is claimed.
