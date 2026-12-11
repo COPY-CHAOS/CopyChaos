@@ -46,10 +46,10 @@ Jev/Typesafe is waived for this project. Do not require `TYPESAFE_API_KEY` or ad
 ## Git workflow
 
 - Stable branch is `main`; do feature work on a short `codex/...` branch and open a pull request for review.
-- At handover, `main` is `c6e1286`; the movement feature is `codex/movement-copying`. Keep that branch separate until the required multiplayer checks pass.
+- The arena/selection checkpoint was `c6e1286`. By the owner's explicit request, movement-copying was merged into local `main` at `1d035e5` before multiplayer tests. The merged behavior remains unverified; the owner deferred manual multiplayer tests until after two further implementation tasks.
 - Before editing: `git status --short --branch`, `git log --oneline --decorate -5`, and `git fetch origin` when network is available.
 - Commit only intended source/docs. Use `git diff --check` and review the actual diff before committing.
-- Push only the named feature branch. Never push local backup branches, especially refs containing rewritten private-email history. Do not force-push or merge to `main` without explicit direction and successful multiplayer verification.
+- Push only the named feature branch. Never push local backup branches, especially refs containing rewritten private-email history. Never force-push. Do not merge future feature work to `main` without explicit owner direction and the applicable review/testing gates. The `codex/movement-copying` merge was an explicit owner-directed exception; do not infer a general relaxation of review gates.
 - Configure `user.email` locally using the account's GitHub noreply address; never disable GitHub email privacy.
 
 ## Subagents

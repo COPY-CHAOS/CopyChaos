@@ -78,9 +78,15 @@ Before treating movement copy as playable, run two clients on the latest build. 
 
 ## Handover checkpoint — 2026-12-11
 
-- Stable `main`: `c6e1286` (`origin/main`).
-- Development branch: `codex/movement-copying`, based on `c6e1286`.
-- Latest implementation before handover docs: `f471f73` (`Implement movement copy prototype`).
-- The implementation and jump fixes are committed; the branch is not merged to `main` while multiplayer verification is pending.
-- The source tree passed `rojo build --output build/CopyChaos-prototype.rbxlx` and `git diff --check`. The local Studio session on the prior machine did not start client windows, so copying behavior remains unverified in multiplayer.
+- Stable arena/selection checkpoint: `c6e1286`.
+- Movement implementation: `f471f73`; handover documentation: `411ac61`.
+- At the owner's explicit request, `codex/movement-copying` was merged into `main` in merge commit `1d035e5` before multiplayer verification. Manual multiplayer tests are deferred until after two further implementation tasks.
+- The source tree passed `rojo build --output build/CopyChaos-prototype.rbxlx` and `git diff --check` before the merge. The local Studio session on the prior machine did not start client windows, so movement copying remains unverified in multiplayer.
 - `AGENTS.md` records project rules. `HANDOVER.md` contains fresh machine setup, cloning, build, launch, and next assignment instructions.
+
+## Post-merge verification — 2026-12-11
+
+- Local `main` includes the complete `codex/movement-copying` branch. The merge base was `c6e1286`, the feature tip was `411ac61`, and the local merge commit is `1d035e5`.
+- `rojo build --output build/CopyChaos-prototype.rbxlx` passed on the merged source. `git diff --check main..codex/movement-copying` passed before merge.
+- The remote `main` push is still pending verification. The remote query failed because this environment could not resolve `github.com`; do not assume the merge is on GitHub until `origin/main` is checked.
+- No Roblox Studio or multiplayer test was run during this merge. Direction/run/jump copying, switching, Disconnect during motion, chain behavior, and lifecycle cases remain unverified. The known jump-counter hardening issue is still open.

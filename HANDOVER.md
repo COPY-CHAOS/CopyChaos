@@ -4,11 +4,11 @@ Updated 2026-12-11. This document distinguishes source implementation from behav
 
 ## Branches and commits
 
-- Stable branch: `main` at `c6e1286` (`Merge verified arena and selection prototype`). This is the verified arena and selection checkpoint.
-- Development branch: `codex/movement-copying`.
-- Latest movement implementation before this handover documentation commit: `f471f73` (`Implement movement copy prototype`).
-- Keep the movement branch unmerged until two-client movement verification and the four-client chain check are complete and reviewed.
-- Push only `codex/movement-copying`. Do not push local backup branches or refs containing private email metadata.
+- Stable arena/selection checkpoint: `c6e1286` (`Merge verified arena and selection prototype`).
+- Movement implementation: `f471f73`; handover documentation: `411ac61`.
+- At the owner's explicit request, the movement branch was merged into local `main` at `1d035e5` before multiplayer verification. Manual multiplayer testing is deferred until after two further implementation tasks.
+- Current movement behavior on `main` remains unverified in a two-client Studio session. Check GitHub `origin/main` before relying on the merge being present remotely.
+- For new work, create a feature branch from the updated `main`. Push only the named feature branch. Do not push local backup branches or refs containing private email metadata.
 
 ## Implemented functionality
 
@@ -39,7 +39,7 @@ The fix keeps a monotonic counter but sends a distinct jump event ID only for th
 | Known Studio warning | An existing asset warning was observed for `rbxassetid://203785492` (asset type does not match request). No CopyService-specific runtime error was observed in the visible Output panel. |
 | Counter hardening | The server accepts a forward `jumpId` even when `jumpEventId` is zero. A modified client could advance its counter far ahead and suppress later legitimate mirrored jumps. The normal client increments by one; harden the server counter progression in a focused review before broader adversarial testing. |
 
-The implementation branch must not be merged to `main` until the multiplayer checks pass. The prior machine's manually requested multiplayer testing was deferred for this handover.
+The existing movement implementation was merged to local `main` by explicit owner direction before multiplayer checks. Do not treat that exception as approval to merge future feature branches. The next two implementation tasks should proceed without manual multiplayer testing; record the remaining Studio checks accurately and do not claim they passed.
 
 ## Fresh Windows setup
 
@@ -55,7 +55,9 @@ Close and reopen PowerShell so PATH changes are loaded. Then clone the private r
 git clone https://github.com/COPY-CHAOS/CopyChaos.git
 Set-Location CopyChaos
 git fetch origin
-git switch --create codex/movement-copying --track origin/codex/movement-copying
+git switch main
+git pull --ff-only origin main
+git switch --create feature/copy-chains
 ```
 
 If cloning prompts for credentials, authenticate with GitHub's supported browser flow or Git Credential Manager. Never paste credentials into project files or command history. If the branch does not yet exist on origin, clone `main` and wait for the branch push before switching.
@@ -97,4 +99,4 @@ The code already contains chain resolution and lifecycle cleanup; the next assig
 3. Test switching and Disconnect at each chain position. An intermediate player disconnecting should stop following while downstream players continue following that player's own independent input.
 4. Reset/kill/leave every chain position. Check follower counts, beams, input reset, network ownership restoration, and stale movement stop.
 5. Add small reproducible regression coverage for any failure found. Update all three technical docs with exact test evidence.
-6. Keep the branch unmerged until two-client movement tests and four-client chain/lifecycle checks pass and a separate review signs off.
+6. Keep new feature work on its own branch. Do not merge it without explicit owner direction and the agreed review/testing gates. Movement copying on `main` still needs two-client checks; chain behavior needs a four-client check after the planned implementation tasks.

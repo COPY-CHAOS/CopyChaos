@@ -52,7 +52,7 @@ rojo build --output build/CopyChaos-prototype.rbxlx
 
 The Copy and Disconnect buttons were exercised in an earlier local two-client Studio session on 2026-12-11, before the latest jump-edge fix. A fresh build containing the primary jump fix opened in Studio, but its Server & Clients test started only a server window; Studio did not launch client windows. The final acknowledgement and cooldown edits were rebuilt afterward. Sustained movement, running, jumps, target switching, beam visibility, and the four-client chain remain unverified against the latest source. See [DEVELOPMENT.md](DEVELOPMENT.md) for the current evidence and remaining checks.
 
-The arena and selection checks are verified. Movement copying is implemented but awaits two-client gameplay verification. See [DEVELOPMENT.md](DEVELOPMENT.md) for evidence and remaining checks. [Roblox Studio testing modes](https://create.roblox.com/docs/studio/testing-modes)
+The arena and selection checks are verified. The movement-copying implementation has been merged into `main` at the owner's request before multiplayer testing; it remains unverified in a two-client Studio session. Manual multiplayer checks are deferred until after two further implementation tasks. See [DEVELOPMENT.md](DEVELOPMENT.md) for evidence and remaining checks. [Roblox Studio testing modes](https://create.roblox.com/docs/studio/testing-modes)
 
 ## Structure
 
