@@ -88,5 +88,5 @@ Before treating movement copy as playable, run two clients on the latest build. 
 
 - Local `main` includes the complete `codex/movement-copying` branch. The merge base was `c6e1286`, the feature tip was `411ac61`, and the local merge commit is `1d035e5`.
 - `rojo build --output build/CopyChaos-prototype.rbxlx` passed on the merged source. `git diff --check main..codex/movement-copying` passed before merge.
-- The remote `main` push is still pending verification. The remote query failed because this environment could not resolve `github.com`; do not assume the merge is on GitHub until `origin/main` is checked.
+- GitHub now reports `origin/main` at `2badb8d`, equal to local `main`; the repository is private. The source branch remains available at `origin/codex/movement-copying` commit `411ac61`.
 - No Roblox Studio or multiplayer test was run during this merge. Direction/run/jump copying, switching, Disconnect during motion, chain behavior, and lifecycle cases remain unverified. The known jump-counter hardening issue is still open.

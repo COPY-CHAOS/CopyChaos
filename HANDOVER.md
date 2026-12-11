@@ -7,7 +7,7 @@ Updated 2026-12-11. This document distinguishes source implementation from behav
 - Stable arena/selection checkpoint: `c6e1286` (`Merge verified arena and selection prototype`).
 - Movement implementation: `f471f73`; handover documentation: `411ac61`.
 - At the owner's explicit request, the movement branch was merged into local `main` at `1d035e5` before multiplayer verification. Manual multiplayer testing is deferred until after two further implementation tasks.
-- Current movement behavior on `main` remains unverified in a two-client Studio session. Check GitHub `origin/main` before relying on the merge being present remotely.
+- GitHub `origin/main` was verified at `2badb8d`; the repository is private. Current movement behavior on `main` remains unverified in a two-client Studio session. The original development branch is preserved at `origin/codex/movement-copying` (`411ac61`).
 - For new work, create a feature branch from the updated `main`. Push only the named feature branch. Do not push local backup branches or refs containing private email metadata.
 
 ## Implemented functionality
