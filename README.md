@@ -32,7 +32,7 @@ rojo build --output build/CopyChaos-prototype.rbxlx
 1. Run `rojo serve` in the repository and leave it running. The project listens at `127.0.0.1:34872`.
 2. In Roblox Studio, open a fresh Baseplate for this check. On the **Plugins** tab, open **Rojo**.
 3. Connect to `127.0.0.1` on port `34872`. If Studio shows a preview, confirm it lists `CopyChaos` and apply the changes to the test place.
-4. In **Explorer**, expand the three service paths in the table below. If the plugin reports Connected and `CopyConfig`, `Bootstrap`, and `CopyController` appear in the expected folders, live sync is verified.
+4. Verify a live update by making a temporary source change, then inspect the mapped instance in Studio. For example, run `print(game.ReplicatedStorage.CopyChaos.Shared.CopyConfig.Source)` from the Command Bar and check the **Output** panel. Restore the temporary change and confirm the restored source arrives too. On 2026-12-11, the plugin connected to `127.0.0.1:34872`; Studio showed `SelectionRange = 31` and then `SelectionRange = 30` after the source edit and reversion.
 5. Disconnect Rojo and close the test place. Stop the terminal server with Ctrl+C when finished. [Rojo build and sync guide](https://rojo.space/docs/v7/getting-started/new-game/)
 
 ### Try the arena prototype
@@ -40,7 +40,7 @@ rojo build --output build/CopyChaos-prototype.rbxlx
 1. In Studio press **Ctrl+O** and open `C:\Projects\Copy Chaos\build\CopyChaos-prototype.rbxlx`. Use this build for arena checks. The older `CopyChaos.rbxlx` was the setup scaffold.
 2. In **Explorer**, expand **Workspace**, select **Arena**, and press **F** to frame the platform. Expand **Arena → SpawnPoints** to see `Spawn01` through `Spawn12`. The arena is present in Edit mode.
 3. Use the test mode dropdown to select **Server & Clients**, set the player count to **2**, then click the blue Play button. The two avatars should stand on different central pads. The first two spawn pads are 16 studs apart.
-4. In the client windows, check walking and jumping with default Roblox controls. Select the other player's username under **Nearby players**. The selected name and highlight should appear only in the selecting client. Press **Clear**, move beyond the 30-stud range, or reset the selected player to check that the selection disappears.
+4. In the client windows, check walking and jumping with default Roblox controls. Select the other player's username under **Nearby players**. The selected name and highlight should appear only in the selecting client. Press **Clear**, move beyond the 30-stud range, reset the selected player, or have them leave to check that the selection disappears. On 2026-12-11, the owner manually verified WASD, Space, right-click camera orbit, and mouse-wheel zoom in both clients.
 5. Use **Test → End Session** to return to Edit mode.
 
 This slice covers the arena and target selection. Movement copying, Copy and Disconnect controls, and copy chains belong to the next slice. [Roblox Studio testing modes](https://create.roblox.com/docs/studio/testing-modes)

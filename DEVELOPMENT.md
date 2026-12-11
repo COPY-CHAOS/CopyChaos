@@ -8,7 +8,7 @@
 | Roblox Studio | Editor executable found and product metadata verified. |
 | Developer tools | Git 2.54.0 and GitHub CLI 2.106.1 available. VS Code installed. |
 | Rokit and Rojo | Rokit 1.2.0 and pinned Rojo 7.7.1 run from the Rokit tool directory. The directory is in the Windows user PATH. |
-| Rojo Studio plugin | The official 7.7.1 plugin file was verified against the release download. The plugin loaded in Studio and displayed its connection panel. A successful connection from Studio is still pending. |
+| Rojo Studio plugin | The official 7.7.1 plugin connected to the running `CopyChaos` server at `127.0.0.1:34872`. A temporary `CopyConfig` change to `SelectionRange = 31`, followed by its reversion to `30`, appeared in Studio Output. Live file updates and reversion were verified. |
 | Git | `main` tracks `origin/main`. The repository uses the authenticated GitHub account's `noreply` commit email. The first two commits were recreated with both file trees and commit messages verified byte for byte. The original history is backed up locally and was excluded from the push. |
 | Rojo build | `rojo build --output build/CopyChaos.rbxlx` succeeded. The place contains the expected shared, server, and client folders. |
 | Rojo serve | `http://127.0.0.1:34872/api/rojo` returned HTTP 200 with `CopyChaos` and Rojo 7.7.1 in its metadata. A persistent shell session responded after the launcher command returned. |
@@ -17,7 +17,7 @@
 
 ### Setup issue
 
-The Rojo plugin install command could not find the Studio registry entry on this machine. The release file was installed using Rojo's documented manual method. A terminal launched before Rokit installation can still use its old PATH. The first Studio connection attempt failed after the short-lived server process ended. The persistent server responded to a shell check. The README records the Studio live sync checklist.
+The Rojo plugin install command could not find the Studio registry entry on this machine. The release file was installed using Rojo's documented manual method. A terminal launched before Rokit installation can still use its old PATH. The first Studio connection attempt failed after the short-lived server process ended; the persistent server and Studio plugin connection now work.
 
 ## Task 3 — Build Basic Arena and Player Controls
 
@@ -37,10 +37,15 @@ The Rojo plugin install command could not find the Studio registry entry on this
 | Spawn logic | A standalone Luau check with mocked Roblox services verified reservations, reuse on exit, and clear startup errors for an incomplete arena. |
 | Code review | A separate review checked spawn assignment, target invalidation, client isolation, and GUI lifetime. No blocking issue was found. |
 | Studio arena and spawns | Opened the rebuilt prototype in Studio and framed the arena in Edit mode. In a **Server & Clients** session, Player1 landed at `Spawn01` and Player2 at `Spawn02`. A downward raycast from each avatar hit `Workspace.Arena.Platform`. No arena startup error appeared in the server log. |
-| Remaining Studio checks | Rojo plugin live sync, walking and jumping, selection and highlighting, respawns, and touch layout. |
+| Two-client mutual selection and HUD | In **Server & Clients** with two players, each client selected the other. Each HUD showed the selected username. The selecting client saw the selected avatar's highlight while the other client did not. Clear restored `No player selected`. |
+| Selection invalidation | In Studio, moving the selected target beyond 30 studs, resetting them, and having them leave each cleared the other client's target. |
+| Camera | The owner manually verified right-click orbit and mouse-wheel zoom in both Studio clients. |
+| Walking and jumping | The owner manually verified WASD movement and Spacebar jumping in both Studio clients. |
+| Rojo live sync | Connected Studio to `rojo serve`. A temporary `CopyConfig` edit to `SelectionRange = 31` was read from Studio's Command Bar Output, then the restored value `30` arrived live. |
+| Remaining Studio checks | Touch layout and movement-copying behavior. |
 
 The arena supports 12 players. Set the place capacity accordingly for a shared playtest. Use the generated place to check falling, since syncing into a Studio Baseplate preserves its stock floor and spawn.
 
 ## Multiplayer verification
 
-The two-client arena spawn check passed. Selection behavior and movement controls still need a dedicated check. The later movement-copying work includes jump synchronization, Copy and Disconnect controls, target switching, chain validation, and the colored follower line. The four-client chain check follows that implementation.
+The owner confirmed both clients passed WASD movement, Spacebar jumping, right-click camera orbit, and mouse-wheel zoom. Selection is client-local and clears on explicit Clear, range loss, reset, and target exit. Rojo live updates and reversion passed. Touch layout remains unchecked. Copying, switching, disconnect, chains, and colored follower lines have not been implemented. The four-client chain check follows successful two-player copying tests.
