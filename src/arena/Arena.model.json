@@ -1,0 +1,317 @@
+{
+  "ClassName": "Model",
+  "Children": [
+    {
+      "Name": "Platform",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": true,
+        "Size": [80, 4, 64],
+        "CFrame": [0, 38, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+        "Color": [0.15686275, 0.20392157, 0.30980392],
+        "Material": "SmoothPlastic"
+      }
+    },
+    {
+      "Name": "Edges",
+      "ClassName": "Folder",
+      "Children": [
+        {
+          "Name": "North",
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Size": [78.5, 0.08, 0.5],
+            "CFrame": [0, 40.04, -31.25, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": [0.15294118, 0.73333333, 0.76078431],
+            "Material": "Neon"
+          }
+        },
+        {
+          "Name": "South",
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Size": [78.5, 0.08, 0.5],
+            "CFrame": [0, 40.04, 31.25, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": [0.15294118, 0.73333333, 0.76078431],
+            "Material": "Neon"
+          }
+        },
+        {
+          "Name": "West",
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Size": [0.5, 0.08, 62],
+            "CFrame": [-39.25, 40.04, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": [0.15294118, 0.73333333, 0.76078431],
+            "Material": "Neon"
+          }
+        },
+        {
+          "Name": "East",
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Size": [0.5, 0.08, 62],
+            "CFrame": [39.25, 40.04, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+            "Color": [0.15294118, 0.73333333, 0.76078431],
+            "Material": "Neon"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "SpawnPoints",
+      "ClassName": "Folder",
+      "Children": [
+        {
+          "Name": "Spawn01",
+          "ClassName": "SpawnLocation",
+          "Properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Enabled": true,
+            "Neutral": true,
+            "AllowTeamChangeOnTouch": false,
+            "Duration": 0,
+            "Size": [5, 0.16, 5],
+            "CFrame": [-8, 40.08, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0],
+            "Color": [0.3372549, 0.53333333, 0.73333333],
+            "Material": "SmoothPlastic"
+          }
+        },
+        {
+          "Name": "Spawn02",
+          "ClassName": "SpawnLocation",
+          "Properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Enabled": true,
+            "Neutral": true,
+            "AllowTeamChangeOnTouch": false,
+            "Duration": 0,
+            "Size": [5, 0.16, 5],
+            "CFrame": [8, 40.08, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0],
+            "Color": [0.3372549, 0.53333333, 0.73333333],
+            "Material": "SmoothPlastic"
+          }
+        },
+        {
+          "Name": "Spawn03",
+          "ClassName": "SpawnLocation",
+          "Properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Enabled": true,
+            "Neutral": true,
+            "AllowTeamChangeOnTouch": false,
+            "Duration": 0,
+            "Size": [5, 0.16, 5],
+            "CFrame": [-24, 40.08, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0],
+            "Color": [0.3372549, 0.53333333, 0.73333333],
+            "Material": "SmoothPlastic"
+          }
+        },
+        {
+          "Name": "Spawn04",
+          "ClassName": "SpawnLocation",
+          "Properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Enabled": true,
+            "Neutral": true,
+            "AllowTeamChangeOnTouch": false,
+            "Duration": 0,
+            "Size": [5, 0.16, 5],
+            "CFrame": [24, 40.08, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0],
+            "Color": [0.3372549, 0.53333333, 0.73333333],
+            "Material": "SmoothPlastic"
+          }
+        },
+        {
+          "Name": "Spawn05",
+          "ClassName": "SpawnLocation",
+          "Properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Enabled": true,
+            "Neutral": true,
+            "AllowTeamChangeOnTouch": false,
+            "Duration": 0,
+            "Size": [5, 0.16, 5],
+            "CFrame": [-8, 40.08, -16, -0.89442719, 0, -0.4472136, 0, 1, 0, 0.4472136, 0, -0.89442719],
+            "Color": [0.3372549, 0.53333333, 0.73333333],
+            "Material": "SmoothPlastic"
+          }
+        },
+        {
+          "Name": "Spawn06",
+          "ClassName": "SpawnLocation",
+          "Properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Enabled": true,
+            "Neutral": true,
+            "AllowTeamChangeOnTouch": false,
+            "Duration": 0,
+            "Size": [5, 0.16, 5],
+            "CFrame": [8, 40.08, -16, -0.89442719, 0, 0.4472136, 0, 1, 0, -0.4472136, 0, -0.89442719],
+            "Color": [0.3372549, 0.53333333, 0.73333333],
+            "Material": "SmoothPlastic"
+          }
+        },
+        {
+          "Name": "Spawn07",
+          "ClassName": "SpawnLocation",
+          "Properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Enabled": true,
+            "Neutral": true,
+            "AllowTeamChangeOnTouch": false,
+            "Duration": 0,
+            "Size": [5, 0.16, 5],
+            "CFrame": [-24, 40.08, -16, -0.5547002, 0, -0.83205029, 0, 1, 0, 0.83205029, 0, -0.5547002],
+            "Color": [0.3372549, 0.53333333, 0.73333333],
+            "Material": "SmoothPlastic"
+          }
+        },
+        {
+          "Name": "Spawn08",
+          "ClassName": "SpawnLocation",
+          "Properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Enabled": true,
+            "Neutral": true,
+            "AllowTeamChangeOnTouch": false,
+            "Duration": 0,
+            "Size": [5, 0.16, 5],
+            "CFrame": [24, 40.08, -16, -0.5547002, 0, 0.83205029, 0, 1, 0, -0.83205029, 0, -0.5547002],
+            "Color": [0.3372549, 0.53333333, 0.73333333],
+            "Material": "SmoothPlastic"
+          }
+        },
+        {
+          "Name": "Spawn09",
+          "ClassName": "SpawnLocation",
+          "Properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Enabled": true,
+            "Neutral": true,
+            "AllowTeamChangeOnTouch": false,
+            "Duration": 0,
+            "Size": [5, 0.16, 5],
+            "CFrame": [-8, 40.08, 16, 0.89442719, 0, -0.4472136, 0, 1, 0, 0.4472136, 0, 0.89442719],
+            "Color": [0.3372549, 0.53333333, 0.73333333],
+            "Material": "SmoothPlastic"
+          }
+        },
+        {
+          "Name": "Spawn10",
+          "ClassName": "SpawnLocation",
+          "Properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Enabled": true,
+            "Neutral": true,
+            "AllowTeamChangeOnTouch": false,
+            "Duration": 0,
+            "Size": [5, 0.16, 5],
+            "CFrame": [8, 40.08, 16, 0.89442719, 0, 0.4472136, 0, 1, 0, -0.4472136, 0, 0.89442719],
+            "Color": [0.3372549, 0.53333333, 0.73333333],
+            "Material": "SmoothPlastic"
+          }
+        },
+        {
+          "Name": "Spawn11",
+          "ClassName": "SpawnLocation",
+          "Properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Enabled": true,
+            "Neutral": true,
+            "AllowTeamChangeOnTouch": false,
+            "Duration": 0,
+            "Size": [5, 0.16, 5],
+            "CFrame": [-24, 40.08, 16, 0.5547002, 0, -0.83205029, 0, 1, 0, 0.83205029, 0, 0.5547002],
+            "Color": [0.3372549, 0.53333333, 0.73333333],
+            "Material": "SmoothPlastic"
+          }
+        },
+        {
+          "Name": "Spawn12",
+          "ClassName": "SpawnLocation",
+          "Properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Enabled": true,
+            "Neutral": true,
+            "AllowTeamChangeOnTouch": false,
+            "Duration": 0,
+            "Size": [5, 0.16, 5],
+            "CFrame": [24, 40.08, 16, 0.5547002, 0, 0.83205029, 0, 1, 0, -0.83205029, 0, 0.5547002],
+            "Color": [0.3372549, 0.53333333, 0.73333333],
+            "Material": "SmoothPlastic"
+          }
+        }
+      ]
+    }
+  ]
+}

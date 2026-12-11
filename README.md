@@ -20,11 +20,11 @@ COPY CHAOS is a Roblox multiplayer party game. Copy another player's movement fr
 
 ## Build and sync
 
-Generate a local place, then open `build/CopyChaos.rbxlx` in Studio. The build directory is ignored by Git.
+Generate the local prototype place, then open `build/CopyChaos-prototype.rbxlx` in Studio. The build directory is ignored by Git.
 
 ```powershell
 New-Item -ItemType Directory -Force build | Out-Null
-rojo build --output build/CopyChaos.rbxlx
+rojo build --output build/CopyChaos-prototype.rbxlx
 ```
 
 ### Verify the Rojo plugin in Studio
@@ -37,9 +37,11 @@ rojo build --output build/CopyChaos.rbxlx
 
 ### Try the arena prototype
 
-1. Open the generated place. Use **Test → Server & Clients**, choose **2** clients, and start the session. Use the generated place for arena checks so the stock Studio Baseplate cannot catch falling players.
-2. In the two client windows, check that the players spawn apart, then walk and jump with the default Roblox controls. The first two spawn pads are 16 studs apart.
-3. Select the other player's username under **Nearby players**. The selected name and highlight should appear only in the selecting client. Press **Clear**, move beyond the 30-stud range, or reset the selected player to check that the selection disappears.
+1. In Studio press **Ctrl+O** and open `C:\Projects\Copy Chaos\build\CopyChaos-prototype.rbxlx`. Use this build for arena checks. The older `CopyChaos.rbxlx` was the setup scaffold.
+2. In **Explorer**, expand **Workspace**, select **Arena**, and press **F** to frame the platform. Expand **Arena → SpawnPoints** to see `Spawn01` through `Spawn12`. The arena is present in Edit mode.
+3. Use the test mode dropdown to select **Server & Clients**, set the player count to **2**, then click the blue Play button. The two avatars should stand on different central pads. The first two spawn pads are 16 studs apart.
+4. In the client windows, check walking and jumping with default Roblox controls. Select the other player's username under **Nearby players**. The selected name and highlight should appear only in the selecting client. Press **Clear**, move beyond the 30-stud range, or reset the selected player to check that the selection disappears.
+5. Use **Test → End Session** to return to Edit mode.
 
 This slice covers the arena and target selection. Movement copying, Copy and Disconnect controls, and copy chains belong to the next slice. [Roblox Studio testing modes](https://create.roblox.com/docs/studio/testing-modes)
 
@@ -47,11 +49,12 @@ This slice covers the arena and target selection. Movement copying, Copy and Dis
 
 | Disk path | Location in Studio | Responsibility |
 | --- | --- | --- |
+| `src/arena/Arena.model.json` | `Workspace > Arena` | Platform, edge markings, and 12 authored spawn pads available in Edit mode |
 | `src/shared/` | `ReplicatedStorage > CopyChaos > Shared` | `CopyConfig` provides the target selection range |
-| `src/server/` | `ServerScriptService > CopyChaos` | `Bootstrap` starts `ArenaService`, which builds the floor and assigns spawn pads |
+| `src/server/` | `ServerScriptService > CopyChaos` | `Bootstrap` starts `ArenaService`, which validates the scene and assigns spawn pads |
 | `src/client/` | `StarterPlayer > StarterPlayerScripts > CopyChaos` | `CopyController` finds eligible players and sets the highlight. `CopyHud` builds the roster and controls. |
 
-`default.project.json` maps the three code folders into Studio. At runtime, the server creates `Workspace > Arena` and the client creates `PlayerGui > CopyChaosHUD`. Scene content in `Workspace` and `StarterGui` stays outside these Rojo mappings. Runtime events will belong under `ReplicatedStorage > CopyChaos > Remotes`. Set the Roblox place capacity to 12 before sharing this arena as a playtest.
+`default.project.json` maps the arena and three code folders into Studio. Other Workspace content and `StarterGui` remain Studio-owned. At runtime, the client creates `PlayerGui > CopyChaosHUD`. Runtime events will belong under `ReplicatedStorage > CopyChaos > Remotes`. Set the Roblox place capacity to 12 before sharing this arena as a playtest.
 
 ## Team workflow
 
