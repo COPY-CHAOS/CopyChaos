@@ -3,6 +3,13 @@
   "serveAddress": "127.0.0.1",
   "tree": {
     "$className": "DataModel",
+    "Workspace": {
+      "$className": "Workspace",
+      "$ignoreUnknownInstances": true,
+      "Arena": {
+        "$path": "src/arena/Arena.model.json"
+      }
+    },
     "ReplicatedStorage": {
       "$className": "ReplicatedStorage",
       "$ignoreUnknownInstances": true,

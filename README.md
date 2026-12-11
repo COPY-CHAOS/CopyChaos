@@ -20,33 +20,46 @@ COPY CHAOS is a Roblox multiplayer party game. Copy another player's movement fr
 
 ## Build and sync
 
-Generate a local place, then open `build/CopyChaos.rbxlx` in Studio. The build directory is ignored by Git.
+Generate the local prototype place, then open `build/CopyChaos-prototype.rbxlx` in Studio. The build directory is ignored by Git.
 
 ```powershell
 New-Item -ItemType Directory -Force build | Out-Null
-rojo build --output build/CopyChaos.rbxlx
+rojo build --output build/CopyChaos-prototype.rbxlx
 ```
 
 ### Verify the Rojo plugin in Studio
 
 1. Run `rojo serve` in the repository and leave it running. The project listens at `127.0.0.1:34872`.
 2. In Roblox Studio, open a fresh Baseplate for this check. On the **Plugins** tab, open **Rojo**.
-3. Connect on port `34872`. If Studio shows a preview, confirm it lists `CopyChaos` and apply the changes to the test place.
-4. In **Explorer**, expand the three service paths in the table below. If the plugin shows a connection and the three folders appear, live sync is verified.
+3. Connect to `127.0.0.1` on port `34872`. If Studio shows a preview, confirm it lists `CopyChaos` and apply the changes to the test place.
+4. Verify a live update by making a temporary source change, then inspect the mapped instance in Studio. For example, run `print(game.ReplicatedStorage.CopyChaos.Shared.CopyConfig.Source)` from the Command Bar and check the **Output** panel. Restore the temporary change and confirm the restored source arrives too. On 2026-12-11, the plugin connected to `127.0.0.1:34872`; Studio showed `SelectionRange = 31` and then `SelectionRange = 30` after the source edit and reversion.
 5. Disconnect Rojo and close the test place. Stop the terminal server with Ctrl+C when finished. [Rojo build and sync guide](https://rojo.space/docs/v7/getting-started/new-game/)
+
+### Try the arena prototype
+
+1. In Studio press **Ctrl+O** and open `C:\Projects\Copy Chaos\build\CopyChaos-prototype.rbxlx`. Use this build for arena checks. The older `CopyChaos.rbxlx` was the setup scaffold.
+2. In **Explorer**, expand **Workspace**, select **Arena**, and press **F** to frame the platform. Expand **Arena → SpawnPoints** to see `Spawn01` through `Spawn12`. The arena is present in Edit mode.
+3. Use the test mode dropdown to select **Server & Clients**, set the player count to **2**, then click the blue Play button. The two avatars should stand on different central pads. The first two spawn pads are 16 studs apart.
+4. In the client windows, check walking and jumping with default Roblox controls. Select the other player's username under **Nearby players**. The selected name and highlight should appear only in the selecting client. Press **Clear**, move beyond the 30-stud range, reset the selected player, or have them leave to check that the selection disappears. On 2026-12-11, the owner manually verified WASD, Space, right-click camera orbit, and mouse-wheel zoom in both clients.
+5. Use **Test → End Session** to return to Edit mode.
+
+This slice covers the arena and target selection. Movement copying, Copy and Disconnect controls, and copy chains belong to the next slice. [Roblox Studio testing modes](https://create.roblox.com/docs/studio/testing-modes)
 
 ## Structure
 
 | Disk path | Location in Studio | Responsibility |
 | --- | --- | --- |
-| `src/shared/` | `ReplicatedStorage > CopyChaos > Shared` | Shared configuration and message types |
-| `src/server/` | `ServerScriptService > CopyChaos` | Arena setup, player lifecycle, copy rules, and follower movement |
-| `src/client/` | `StarterPlayer > StarterPlayerScripts > CopyChaos` | Player input, selection, HUD, and connection visuals |
+| `src/arena/Arena.model.json` | `Workspace > Arena` | Platform, edge markings, and 12 authored spawn pads available in Edit mode |
+| `src/shared/` | `ReplicatedStorage > CopyChaos > Shared` | `CopyConfig` provides the target selection range |
+| `src/server/` | `ServerScriptService > CopyChaos` | `Bootstrap` starts `ArenaService`, which validates the scene and assigns spawn pads |
+| `src/client/` | `StarterPlayer > StarterPlayerScripts > CopyChaos` | `CopyController` finds eligible players and sets the highlight. `CopyHud` builds the roster and controls. |
 
-`default.project.json` maps the three code folders into Studio. Studio scene content in `Workspace` and `StarterGui` stays outside these Rojo mappings. Runtime events will belong under `ReplicatedStorage > CopyChaos > Remotes`. The tracked `.gitkeep` files hold the empty folders until they receive Luau files.
+`default.project.json` maps the arena and three code folders into Studio. Other Workspace content and `StarterGui` remain Studio-owned. At runtime, the client creates `PlayerGui > CopyChaosHUD`. Runtime events will belong under `ReplicatedStorage > CopyChaos > Remotes`. Set the Roblox place capacity to 12 before sharing this arena as a playtest.
 
 ## Team workflow
 
-Host the repository in the team's GitHub organization as a private repository. Use short branches and pull requests for code changes. Each developer tests their branch in a local place. One developer syncs reviewed `main` into the shared private Studio place for Team Test. Manage place access under **Collaborate** in Studio and repository access through the organization. [GitHub repository access](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/managing-teams-and-people-with-access-to-your-repository) · [Roblox collaboration](https://create.roblox.com/docs/projects/collaboration)
+The team repository is [COPY-CHAOS/CopyChaos](https://github.com/COPY-CHAOS/CopyChaos) on GitHub. It is private. Use short branches and pull requests for code changes. Each developer tests their branch in a local place. One developer syncs reviewed `main` into the shared private Studio place for Team Test. Manage place access under **Collaborate** in Studio and repository access through the organization. [GitHub repository access](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/managing-teams-and-people-with-access-to-your-repository) · [Roblox collaboration](https://create.roblox.com/docs/projects/collaboration)
+
+Use your GitHub `noreply` email for commits if you keep your personal email private. Set it in this repository with `git config --local user.email <your-GitHub-noreply-address>`. [GitHub commit email settings](https://docs.github.com/en/account-and-profile/concepts/email-addresses)
 
 See [DEVELOPMENT.md](DEVELOPMENT.md) for verification results and current blockers. [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) captures the game design, architecture, and roadmap for future development sessions.
