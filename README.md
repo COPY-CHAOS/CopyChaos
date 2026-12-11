@@ -37,24 +37,33 @@ rojo build --output build/CopyChaos-prototype.rbxlx
 
 ### Try the arena prototype
 
-1. In Studio press **Ctrl+O** and open `C:\Projects\Copy Chaos\build\CopyChaos-prototype.rbxlx`. Use this build for arena checks. The older `CopyChaos.rbxlx` was the setup scaffold.
+1. In Studio press **Ctrl+O** and open `build/CopyChaos-prototype.rbxlx` from the repository folder. Use this build for arena checks. The older `CopyChaos.rbxlx` was the setup scaffold.
 2. In **Explorer**, expand **Workspace**, select **Arena**, and press **F** to frame the platform. Expand **Arena → SpawnPoints** to see `Spawn01` through `Spawn12`. The arena is present in Edit mode.
 3. Use the test mode dropdown to select **Server & Clients**, set the player count to **2**, then click the blue Play button. The two avatars should stand on different central pads. The first two spawn pads are 16 studs apart.
-4. In the client windows, check walking and jumping with default Roblox controls. Select the other player's username under **Nearby players**. The selected name and highlight should appear only in the selecting client. Press **Clear**, move beyond the 30-stud range, reset the selected player, or have them leave to check that the selection disappears. On 2026-12-11, the owner manually verified WASD, Space, right-click camera orbit, and mouse-wheel zoom in both clients.
+4. In the client windows, check walking and jumping with default Roblox controls. Select the other player's username under **Nearby players**. The selected name and highlight should appear only in the selecting client. Press **Clear**, move beyond the 30-stud range, reset the selected player, or have them leave to check that the selection disappears. The owner verified WASD, Space, right-click camera orbit, and mouse-wheel zoom in both clients on 2026-12-11.
 5. Use **Test → End Session** to return to Edit mode.
 
-This slice covers the arena and target selection. Movement copying, Copy and Disconnect controls, and copy chains belong to the next slice. [Roblox Studio testing modes](https://create.roblox.com/docs/studio/testing-modes)
+### Try movement copying (prototype)
+
+1. Rebuild `build/CopyChaos-prototype.rbxlx` with `rojo build --output build/CopyChaos-prototype.rbxlx`, then open that generated place in Studio. Do not use a stale Studio tab or the older scaffold place.
+2. Start **Test → Server and Clients** with two clients. Select the other nearby player and press **Copy Selected**. The HUD should show `Copying: <target>` and offer **Disconnect**.
+3. Move, hold Left Shift to run, and jump on the independent player. The follower should copy direction, walk/run speed, and jumps while staying at its own position. Press **Disconnect** on the follower; its HUD should change immediately to `Not copying` and its controls should return. Re-select a different nearby player and use **Switch Target** to verify target switching.
+4. Confirm the server creates a colored beam from the follower to its immediate target. Repeat later with four clients to check a three-edge chain and cycle rejection.
+
+The Copy and Disconnect buttons were exercised in an earlier local two-client Studio session on 2026-12-11, before the latest jump-edge fix. A fresh build containing the primary jump fix opened in Studio, but its Server & Clients test started only a server window; Studio did not launch client windows. The final acknowledgement and cooldown edits were rebuilt afterward. Sustained movement, running, jumps, target switching, beam visibility, and the four-client chain remain unverified against the latest source. See [DEVELOPMENT.md](DEVELOPMENT.md) for the current evidence and remaining checks.
+
+The arena and selection checks are verified. Movement copying is implemented but awaits two-client gameplay verification. See [DEVELOPMENT.md](DEVELOPMENT.md) for evidence and remaining checks. [Roblox Studio testing modes](https://create.roblox.com/docs/studio/testing-modes)
 
 ## Structure
 
 | Disk path | Location in Studio | Responsibility |
 | --- | --- | --- |
 | `src/arena/Arena.model.json` | `Workspace > Arena` | Platform, edge markings, and 12 authored spawn pads available in Edit mode |
-| `src/shared/` | `ReplicatedStorage > CopyChaos > Shared` | `CopyConfig` provides the target selection range |
-| `src/server/` | `ServerScriptService > CopyChaos` | `Bootstrap` starts `ArenaService`, which validates the scene and assigns spawn pads |
-| `src/client/` | `StarterPlayer > StarterPlayerScripts > CopyChaos` | `CopyController` finds eligible players and sets the highlight. `CopyHud` builds the roster and controls. |
+| `src/shared/` | `ReplicatedStorage > CopyChaos > Shared` | `CopyConfig` provides copy range, speeds, update rate and stale sample settings; `CopyProtocol` defines the remote payloads |
+| `src/server/` | `ServerScriptService > CopyChaos` | `Bootstrap` starts `ArenaService` and `CopyService`. `CopyService` validates links, owns the graph, runs copied movement and creates connection beams |
+| `src/client/` | `StarterPlayer > StarterPlayerScripts > CopyChaos` | `CopyController` owns nearby selection, local highlighting, input samples and movement suppression while following. `CopyHud` builds the roster and actions. |
 
-`default.project.json` maps the arena and three code folders into Studio. Other Workspace content and `StarterGui` remain Studio-owned. At runtime, the client creates `PlayerGui > CopyChaosHUD`. Runtime events will belong under `ReplicatedStorage > CopyChaos > Remotes`. Set the Roblox place capacity to 12 before sharing this arena as a playtest.
+`default.project.json` maps the arena and code folders into Studio. Other Workspace content and `StarterGui` remain Studio-owned. At runtime, `CopyService` creates remotes under `ReplicatedStorage > CopyChaos > Remotes`, and the client creates `PlayerGui > CopyChaosHUD`. Set the Roblox place capacity to 12 before sharing this arena as a playtest.
 
 ## Team workflow
 
@@ -63,3 +72,5 @@ The team repository is [COPY-CHAOS/CopyChaos](https://github.com/COPY-CHAOS/Copy
 Use your GitHub `noreply` email for commits if you keep your personal email private. Set it in this repository with `git config --local user.email <your-GitHub-noreply-address>`. [GitHub commit email settings](https://docs.github.com/en/account-and-profile/concepts/email-addresses)
 
 See [DEVELOPMENT.md](DEVELOPMENT.md) for verification results and current blockers. [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) captures the game design, architecture, and roadmap for future development sessions.
+
+For teammate setup, current branch state, and the next assignment, see [HANDOVER.md](HANDOVER.md) and [AGENTS.md](AGENTS.md).

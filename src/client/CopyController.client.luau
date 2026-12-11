@@ -3,14 +3,25 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local ContextActionService = game:GetService("ContextActionService")
+local UserInputService = game:GetService("UserInputService")
 
 local CopyHud = require(script.Parent.CopyHud)
 local shared = ReplicatedStorage:WaitForChild("CopyChaos"):WaitForChild("Shared")
 local CopyConfig = require(shared:WaitForChild("CopyConfig") :: ModuleScript)
+local CopyProtocol = require(shared:WaitForChild("CopyProtocol") :: ModuleScript)
+local remotes = ReplicatedStorage:WaitForChild("CopyChaos"):WaitForChild("Remotes")
+local copyAction = remotes:WaitForChild(CopyProtocol.ActionRemoteName) :: RemoteEvent
+local copyState = remotes:WaitForChild(CopyProtocol.StateRemoteName) :: RemoteEvent
+local movementSample = remotes:WaitForChild(CopyProtocol.MovementRemoteName) :: UnreliableRemoteEvent
 
 local REFRESH_INTERVAL = 0.15
+local MOVEMENT_INTERVAL = 1 / CopyConfig.MovementSampleRate
+local COPY_LOCK_ACTION = "CopyChaosSuppressMovement"
+local COPY_LOCK_PRIORITY = 3000
 local localPlayer = Players.LocalPlayer
 local playerGui = localPlayer:WaitForChild("PlayerGui") :: PlayerGui
+local hud = CopyHud.mount(playerGui)
 
 local highlight = Instance.new("Highlight")
 highlight.Name = "CopyChaosSelection"
@@ -23,29 +34,43 @@ highlight.Parent = workspace
 
 local selectedPlayer: Player? = nil
 local selectedCharacter: Model? = nil
+local currentTargetUserId: number? = nil
+local followerCount = 0
+local characterGeneration: number? = nil
+local sequence = 0
+local jumpId = 0
+local jumpRepeatsRemaining = 0
+local sampleElapsed = 0
+local refreshElapsed = 0
+local requestId = 0
+local latestAppliedAck = 0
+local pendingCopyTargetId: number? = nil
+local pendingCopyRequestId: number? = nil
+local pendingDisconnectId: number? = nil
+local notice: string? = nil
+local movementLocked = false
+local lastMode: string? = nil
 
-local function getLiveCharacter(player: Player): (Model?, BasePart?)
+local function getLiveCharacter(player: Player): (Model?, Humanoid?, BasePart?)
 	local character = player.Character
 	if player.Parent ~= Players or not character or not character:IsDescendantOf(workspace) then
-		return nil, nil
+		return nil, nil, nil
 	end
 
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	local root = character:FindFirstChild("HumanoidRootPart")
 	if not humanoid or humanoid.Health <= 0 or not root or not root:IsA("BasePart") then
-		return nil, nil
+		return nil, nil, nil
 	end
-
-	return character, root
+	return character, humanoid, root
 end
 
 local function getNearbyCharacter(player: Player, origin: Vector3): Model?
 	if player == localPlayer then
 		return nil
 	end
-
-	local character, root = getLiveCharacter(player)
-	if root and (root.Position - origin).Magnitude <= CopyConfig.SelectionRange then
+	local character, _, root = getLiveCharacter(player)
+	if root and (root.Position - origin).Magnitude <= CopyConfig.CopyRange then
 		return character
 	end
 	return nil
@@ -58,9 +83,47 @@ local function setSelection(player: Player?, character: Model?)
 	highlight.Enabled = character ~= nil
 end
 
+local function setMovementLocked(locked: boolean)
+	if movementLocked == locked then
+		return
+	end
+	movementLocked = locked
+	if locked then
+		ContextActionService:BindActionAtPriority(
+			COPY_LOCK_ACTION,
+			function()
+				return Enum.ContextActionResult.Sink
+			end,
+			false,
+			COPY_LOCK_PRIORITY,
+			Enum.PlayerActions.CharacterForward,
+			Enum.PlayerActions.CharacterBackward,
+			Enum.PlayerActions.CharacterLeft,
+			Enum.PlayerActions.CharacterRight,
+			Enum.PlayerActions.CharacterJump
+		)
+	else
+		ContextActionService:UnbindAction(COPY_LOCK_ACTION)
+	end
+	local _, humanoid = getLiveCharacter(localPlayer)
+	if humanoid and not locked then
+		local running = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
+		humanoid.WalkSpeed = if running then CopyConfig.RunSpeed else CopyConfig.WalkSpeed
+	end
+end
+
+local function refreshHud(nearby: { Player })
+	local target = if currentTargetUserId then Players:GetPlayerByUserId(currentTargetUserId) else nil
+	local targetName = if target then target.Name else nil
+	if pendingCopyTargetId and not currentTargetUserId then
+		targetName = "Connecting..."
+	end
+	hud.render(nearby, selectedPlayer, targetName, followerCount, notice)
+end
+
 local function collectNearby(): { Player }
 	local nearby: { Player } = {}
-	local _, localRoot = getLiveCharacter(localPlayer)
+	local _, _, localRoot = getLiveCharacter(localPlayer)
 	local selectionIsCurrent = false
 	if localRoot then
 		for _, player in Players:GetPlayers() do
@@ -73,52 +136,223 @@ local function collectNearby(): { Player }
 			end
 		end
 	end
-
 	if selectedPlayer and not selectionIsCurrent then
 		setSelection(nil, nil)
 	end
-
-	-- Keep button positions stable while nearby players move.
 	table.sort(nearby, function(first, second)
 		return first.Name < second.Name
 	end)
 	return nearby
 end
 
-local hud = CopyHud.mount(playerGui)
-
-local function refresh()
-	local nearby = collectNearby()
-	hud.render(nearby, selectedPlayer)
+local function nextRequestId(): number
+	requestId += 1
+	return requestId
 end
 
-hud.onSelect(function(player)
-	local _, localRoot = getLiveCharacter(localPlayer)
+local function sendAction(action: string, targetUserId: number?): number
+	local id = nextRequestId()
+	copyAction:FireServer(id, action, targetUserId)
+	return id
+end
+
+local function requestCopy()
+	local target = selectedPlayer
+	local _, _, localRoot = getLiveCharacter(localPlayer)
+	if not target or not localRoot then
+		notice = "Select a nearby player first"
+		return
+	end
+	local character = getNearbyCharacter(target, localRoot.Position)
+	if not character then
+		setSelection(nil, nil)
+		notice = "That player is out of range"
+		return
+	end
+	if target == localPlayer then
+		return
+	end
+	notice = nil
+	pendingCopyTargetId = target.UserId
+	if not currentTargetUserId then
+		setMovementLocked(true)
+	end
+	pendingCopyRequestId = sendAction("Copy", target.UserId)
+	refreshHud(collectNearby())
+end
+
+local function disconnectImmediately()
+	if not currentTargetUserId and not pendingCopyTargetId then
+		return
+	end
+	-- Restore local controls and the HUD before the reliable request reaches the server.
+	currentTargetUserId = nil
+	pendingCopyTargetId = nil
+	pendingCopyRequestId = nil
+	setMovementLocked(false)
+	local id = nextRequestId()
+	pendingDisconnectId = id
+	copyAction:FireServer(id, "Disconnect", nil)
+	notice = nil
+	refreshHud(collectNearby())
+end
+
+hud.onSelect(function(player: Player)
+	local _, _, localRoot = getLiveCharacter(localPlayer)
 	if localRoot then
 		local character = getNearbyCharacter(player, localRoot.Position)
 		if character then
 			setSelection(player, character)
+			notice = nil
 		end
 	end
-	refresh()
+	refreshHud(collectNearby())
 end)
 
 hud.onClear(function()
 	setSelection(nil, nil)
-	refresh()
+	notice = nil
+	refreshHud(collectNearby())
 end)
+
+hud.onCopy(requestCopy)
+hud.onDisconnect(disconnectImmediately)
+
+copyState.OnClientEvent:Connect(function(message: CopyProtocol.CopyStateMessage)
+	if typeof(message) ~= "table" then
+		return
+	end
+	if pendingDisconnectId and message.requestId == nil and message.targetUserId ~= nil then
+		-- Ignore stale connected snapshots while a Disconnect request is in flight.
+		return
+	end
+	if pendingDisconnectId and message.requestId == nil and message.targetUserId == nil then
+		-- A server-side death/removal may have already detached us and sent this state.
+		latestAppliedAck = math.max(latestAppliedAck, pendingDisconnectId)
+		pendingDisconnectId = nil
+	end
+	if pendingDisconnectId and message.requestId and message.requestId < pendingDisconnectId then
+		-- A prior switch acknowledgement must not undo an immediate local disconnect.
+		return
+	end
+	if message.requestId then
+		if message.requestId < latestAppliedAck then
+			return
+		end
+		latestAppliedAck = message.requestId
+		if pendingDisconnectId and message.requestId >= pendingDisconnectId then
+			pendingDisconnectId = nil
+		end
+		if pendingCopyRequestId and message.requestId >= pendingCopyRequestId then
+			pendingCopyTargetId = nil
+			pendingCopyRequestId = nil
+		end
+		if message.accepted == false then
+			notice = message.reason or "Copy request rejected"
+		else
+			notice = nil
+		end
+	end
+	if type(message.followerCount) == "number" then
+		followerCount = math.max(0, math.floor(message.followerCount))
+	end
+	if type(message.characterGeneration) == "number" and message.characterGeneration ~= characterGeneration then
+		characterGeneration = message.characterGeneration
+		sequence = 0
+		jumpId = 0
+		jumpRepeatsRemaining = 0
+	end
+	currentTargetUserId = message.targetUserId
+	if currentTargetUserId then
+		pendingCopyTargetId = nil
+	end
+	setMovementLocked(currentTargetUserId ~= nil or pendingCopyTargetId ~= nil)
+	refreshHud(collectNearby())
+end)
+
+local function onCharacterAdded(character: Model)
+	setSelection(nil, nil)
+	lastMode = nil
+	local humanoid = character:WaitForChild("Humanoid", 10)
+	if humanoid and humanoid:IsA("Humanoid") then
+		if currentTargetUserId or pendingCopyTargetId then
+			setMovementLocked(true)
+		else
+			humanoid.WalkSpeed = CopyConfig.WalkSpeed
+		end
+	end
+	refreshHud(collectNearby())
+end
 
 localPlayer.CharacterRemoving:Connect(function()
 	setSelection(nil, nil)
+	currentTargetUserId = nil
+	pendingCopyTargetId = nil
+	pendingCopyRequestId = nil
+	pendingDisconnectId = nil
+	lastMode = nil
+	setMovementLocked(false)
+	refreshHud(collectNearby())
 end)
+localPlayer.CharacterAdded:Connect(onCharacterAdded)
+if localPlayer.Character then
+	task.spawn(onCharacterAdded, localPlayer.Character)
+end
 
-local elapsed = 0
-RunService.Heartbeat:Connect(function(deltaTime)
-	elapsed += deltaTime
-	if elapsed >= REFRESH_INTERVAL then
-		elapsed %= REFRESH_INTERVAL
-		refresh()
+UserInputService.JumpRequest:Connect(function()
+	if currentTargetUserId or pendingCopyTargetId or not characterGeneration then
+		return
+	end
+	local _, humanoid = getLiveCharacter(localPlayer)
+	if humanoid and humanoid.FloorMaterial ~= Enum.Material.Air then
+		jumpId += 1
+		jumpRepeatsRemaining = CopyConfig.JumpRetransmitSamples
 	end
 end)
 
-refresh()
+local function sendMovementSample()
+	local generation = characterGeneration
+	if not generation or currentTargetUserId or pendingCopyTargetId then
+		return
+	end
+	local _, humanoid = getLiveCharacter(localPlayer)
+	if not humanoid then
+		return
+	end
+	local mode = if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then "Run" else "Walk"
+	if mode ~= lastMode then
+		humanoid.WalkSpeed = if mode == "Run" then CopyConfig.RunSpeed else CopyConfig.WalkSpeed
+		lastMode = mode
+	end
+	local direction = humanoid.MoveDirection
+	direction = Vector3.new(direction.X, 0, direction.Z)
+	if direction.Magnitude > 1 then
+		direction = direction.Unit
+	end
+	sequence += 1
+	local repeatedJumpId = jumpId
+	local jumpEventId = if jumpRepeatsRemaining > 0 then jumpId else 0
+	if jumpRepeatsRemaining > 0 then
+		jumpRepeatsRemaining -= 1
+	end
+	movementSample:FireServer(generation, sequence, direction, mode, repeatedJumpId, jumpEventId)
+end
+
+local function requestInitialState()
+	local id = nextRequestId()
+	copyAction:FireServer(id, "Sync", nil)
+end
+
+requestInitialState()
+RunService.Heartbeat:Connect(function(deltaTime)
+	refreshElapsed += deltaTime
+	if refreshElapsed >= REFRESH_INTERVAL then
+		refreshElapsed %= REFRESH_INTERVAL
+		refreshHud(collectNearby())
+	end
+	sampleElapsed += deltaTime
+	if sampleElapsed >= MOVEMENT_INTERVAL then
+		sampleElapsed %= MOVEMENT_INTERVAL
+		sendMovementSample()
+	end
+end)
