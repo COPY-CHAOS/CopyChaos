@@ -4,7 +4,7 @@
 
 | Check | Result |
 | --- | --- |
-| Project access | Verified local file creation, read-back, and cleanup in `C:\Projects\Copy Chaos`. |
+| Project access | Workspace file creation, read-back, and cleanup were verified. |
 | Roblox Studio | Editor executable found and product metadata verified. |
 | Developer tools | Git 2.54.0 and GitHub CLI 2.106.1 available. VS Code installed. |
 | Rokit and Rojo | Rokit 1.2.0 and pinned Rojo 7.7.1 run from the Rokit tool directory. The directory is in the Windows user PATH. |
@@ -13,7 +13,7 @@
 | Rojo build | `rojo build --output build/CopyChaos.rbxlx` succeeded. The place contains the expected shared, server, and client folders. |
 | Rojo serve | `http://127.0.0.1:34872/api/rojo` returned HTTP 200 with `CopyChaos` and Rojo 7.7.1 in its metadata. A persistent shell session responded after the launcher command returned. |
 | GitHub CLI | The configured account authenticated successfully against the GitHub API. |
-| GitHub organization | The initial push to private [COPY-CHAOS/CopyChaos](https://github.com/COPY-CHAOS/CopyChaos) is verified at `911bb54`. Local and GitHub `main` matched and the working tree was clean after the push. The owner reported the teammate invitation is already sent. |
+| GitHub organization | The private [COPY-CHAOS/CopyChaos](https://github.com/COPY-CHAOS/CopyChaos) repository was verified. The owner reported the teammate invitation is already sent. |
 
 ### Setup issue
 
@@ -72,5 +72,15 @@ The owner confirmed both clients passed WASD movement, Spacebar jumping, right-c
 | Direction/run, beam, chains, cycles, lifecycle | Not verified in Studio on the current source. Static inspection confirms the intended paths, but actual gameplay remains required. |
 | Runtime logs | Studio displayed the existing asset-type warning (`rbxassetid://203785492`); no CopyService-specific runtime error was captured in the visible Output panel. |
 | Toolchain | Rojo 7.7.1 is available; Luau CLI/analyzer and a test runner were not found. `rojo build` is a packaging check, not a Luau compilation or runtime test. |
+| Remote hardening note | A read-only review found that a modified client can advance `jumpId` far ahead with samples whose `jumpEventId` is zero, suppressing later mirrored jumps from that client. The normal client increments by one. Bound server counter advancement before adversarial or public testing. |
 
-Before treating movement copy as playable, resolve Studio's local client-launch failure and run two clients on the latest build. Check all cases above, hold WASD/Left Shift/Space on the leader while confirming the follower retains its position, inspect Disconnect restoration and direct-target Beam, then run four clients for a chain and attempted loop. No latest-build multiplayer movement-copy pass is claimed.
+Before treating movement copy as playable, run two clients on the latest build. Check all cases above, hold WASD/Left Shift/Space on the leader while confirming the follower retains its position, inspect Disconnect restoration and direct-target Beam, then run four clients for a chain and attempted loop. No latest-build multiplayer movement-copy pass is claimed.
+
+## Handover checkpoint — 2026-12-11
+
+- Stable `main`: `c6e1286` (`origin/main`).
+- Development branch: `codex/movement-copying`, based on `c6e1286`.
+- Latest implementation before handover docs: `f471f73` (`Implement movement copy prototype`).
+- The implementation and jump fixes are committed; the branch is not merged to `main` while multiplayer verification is pending.
+- The source tree passed `rojo build --output build/CopyChaos-prototype.rbxlx` and `git diff --check`. The local Studio session on the prior machine did not start client windows, so copying behavior remains unverified in multiplayer.
+- `AGENTS.md` records project rules. `HANDOVER.md` contains fresh machine setup, cloning, build, launch, and next assignment instructions.

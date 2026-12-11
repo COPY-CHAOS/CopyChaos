@@ -1,0 +1,100 @@
+# COPY CHAOS teammate handover
+
+Updated 2026-12-11. This document distinguishes source implementation from behavior verified in Roblox Studio. Read `AGENTS.md` for working rules, `README.md` for the overview, and `DEVELOPMENT.md` for verification evidence.
+
+## Branches and commits
+
+- Stable branch: `main` at `c6e1286` (`Merge verified arena and selection prototype`). This is the verified arena and selection checkpoint.
+- Development branch: `codex/movement-copying`.
+- Latest movement implementation before this handover documentation commit: `f471f73` (`Implement movement copy prototype`).
+- Keep the movement branch unmerged until two-client movement verification and the four-client chain check are complete and reviewed.
+- Push only `codex/movement-copying`. Do not push local backup branches or refs containing private email metadata.
+
+## Implemented functionality
+
+- Floating arena and 12 distinct spawn pads are authored/mapped in Edit mode.
+- Nearby player selection, selecting-client-only highlight, target HUD, and selection clearing are implemented. The owner confirmed the arena/spawns and manually verified WASD, Space, camera orbit, and zoom in Studio.
+- The movement branch implements server-validated copy/disconnect/switch state; direction and walk/run sample handling; follower control suppression; immediate local Disconnect response; follower count; colored beams to immediate targets; chain source resolution; stale movement stop; and death/reset/exit cleanup.
+- Movement is applied using `Humanoid:Move()` at the follower's own position; no target position is copied.
+
+## Jump timing fix
+
+The original code held a new jump ID while a follower was airborne. The client also kept retransmitting the cumulative ID, so it could trigger much later when the follower landed.
+
+The fix keeps a monotonic counter but sends a distinct jump event ID only for the configured three samples. The server rejects reordered sequence values and event IDs outside the short sequence-gap window, applies a server cooldown, and consumes a new event on first observation even if the follower is airborne. That airborne event is discarded, so it cannot fire on a later landing. A separate acknowledgement watermark fix prevents an old Copy acknowledgement from undoing a pending Disconnect.
+
+## Verification status and limitations
+
+| Area | Status |
+| --- | --- |
+| Arena, separate spawns, selection/HUD | Owner-confirmed in Studio on the stable prototype. |
+| Basic controls | Owner manually passed WASD, Space, right-click camera orbit, and mouse-wheel zoom in both clients. |
+| Rojo build | `rojo build --output build/CopyChaos-prototype.rbxlx` passed on the implementation. |
+| Static/review checks | `git diff --check` passed; independent code review examined jump handling, request validation, and Disconnect state races. No Luau CLI/analyzer or test runner was available. |
+| Copy and Disconnect buttons | Exercised in an earlier two-client Studio session before the latest jump fix. Do not treat it as proof of the final movement implementation. |
+| Current movement behavior | Direction/run/jump mirroring, follower position, target switching, beam visibility, follower count, and Disconnect during motion remain unverified in a two-client session. |
+| Jump edge cases | Normal/moving/repeated jump, follower already airborne, switch/disconnect during a jump, delayed/dropped packets, and stale/duplicate protection remain unverified in Studio. |
+| Copy graph/lifecycle | Chains, cycle rejection, death/reset/player-removal cleanup, and ownership restoration are implemented but need runtime verification. |
+| Studio limitation on prior machine | A fresh Server & Clients attempt opened the server but did not create client windows. It is unknown whether that was machine resource contention or a Studio issue. The teammate should retry on the clean machine and report actual results. |
+| Known Studio warning | An existing asset warning was observed for `rbxassetid://203785492` (asset type does not match request). No CopyService-specific runtime error was observed in the visible Output panel. |
+| Counter hardening | The server accepts a forward `jumpId` even when `jumpEventId` is zero. A modified client could advance its counter far ahead and suppress later legitimate mirrored jumps. The normal client increments by one; harden the server counter progression in a focused review before broader adversarial testing. |
+
+The implementation branch must not be merged to `main` until the multiplayer checks pass. The prior machine's manually requested multiplayer testing was deferred for this handover.
+
+## Fresh Windows setup
+
+Install Roblox Studio from the [official Studio setup page](https://create.roblox.com/docs/studio/setup) and Git from [git-scm.com](https://git-scm.com/download/win). In PowerShell, install Rokit using its [official Windows installer](https://github.com/rojo-rbx/rokit#installation):
+
+```powershell
+Invoke-RestMethod https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.ps1 | Invoke-Expression
+```
+
+Close and reopen PowerShell so PATH changes are loaded. Then clone the private repository (the teammate needs organization/repository access):
+
+```powershell
+git clone https://github.com/COPY-CHAOS/CopyChaos.git
+Set-Location CopyChaos
+git fetch origin
+git switch --create codex/movement-copying --track origin/codex/movement-copying
+```
+
+If cloning prompts for credentials, authenticate with GitHub's supported browser flow or Git Credential Manager. Never paste credentials into project files or command history. If the branch does not yet exist on origin, clone `main` and wait for the branch push before switching.
+
+## Install pinned Rojo and its Studio plugin
+
+`rokit.toml` pins Rojo 7.7.1. From the repository directory:
+
+```powershell
+rokit trust rojo-rbx/rojo
+rokit install
+rokit --version
+rojo --version
+rojo plugin install
+```
+
+Rojo needs both the CLI and the Studio plugin. These commands follow the [official Rojo installation guide](https://rojo.space/docs/v7/getting-started/installation/). If `rojo plugin install` cannot find Studio, use Studio's **Plugins Folder** button and install the Rojo 7 plugin from the [official 7.7.1 release](https://github.com/rojo-rbx/rojo/releases/tag/v7.7.1).
+
+## Build and open the prototype
+
+Run from the repository root:
+
+```powershell
+New-Item -ItemType Directory -Force build | Out-Null
+rojo build --output build/CopyChaos-prototype.rbxlx
+Invoke-Item .\build\CopyChaos-prototype.rbxlx
+```
+
+The `build/` folder is generated and ignored. Rebuild it from source after Studio saves or any source change. To live-sync source instead, run `rojo serve` in one PowerShell window, then connect the Studio Rojo plugin to `127.0.0.1:34872`.
+
+For runtime verification, use **Test → Server & Clients** with two clients. Follow the full check list in `DEVELOPMENT.md`. Do not claim movement copying passed unless the clients actually ran the scenarios.
+
+## Next implementation assignment: copy chains and lifecycle handling
+
+The code already contains chain resolution and lifecycle cleanup; the next assignment is to verify, correct, and harden those paths rather than replace the architecture:
+
+1. With four clients, verify A follows B, B follows C, and each follower copies the independent source's direction/run/jump while retaining its own position.
+2. Attempt a cycle and confirm the server rejects it without disturbing valid links. Confirm each colored line goes to the immediate target.
+3. Test switching and Disconnect at each chain position. An intermediate player disconnecting should stop following while downstream players continue following that player's own independent input.
+4. Reset/kill/leave every chain position. Check follower counts, beams, input reset, network ownership restoration, and stale movement stop.
+5. Add small reproducible regression coverage for any failure found. Update all three technical docs with exact test evidence.
+6. Keep the branch unmerged until two-client movement tests and four-client chain/lifecycle checks pass and a separate review signs off.

@@ -37,7 +37,7 @@ rojo build --output build/CopyChaos-prototype.rbxlx
 
 ### Try the arena prototype
 
-1. In Studio press **Ctrl+O** and open `C:\Projects\Copy Chaos\build\CopyChaos-prototype.rbxlx`. Use this build for arena checks. The older `CopyChaos.rbxlx` was the setup scaffold.
+1. In Studio press **Ctrl+O** and open `build/CopyChaos-prototype.rbxlx` from the repository folder. Use this build for arena checks. The older `CopyChaos.rbxlx` was the setup scaffold.
 2. In **Explorer**, expand **Workspace**, select **Arena**, and press **F** to frame the platform. Expand **Arena → SpawnPoints** to see `Spawn01` through `Spawn12`. The arena is present in Edit mode.
 3. Use the test mode dropdown to select **Server & Clients**, set the player count to **2**, then click the blue Play button. The two avatars should stand on different central pads. The first two spawn pads are 16 studs apart.
 4. In the client windows, check walking and jumping with default Roblox controls. Select the other player's username under **Nearby players**. The selected name and highlight should appear only in the selecting client. Press **Clear**, move beyond the 30-stud range, reset the selected player, or have them leave to check that the selection disappears. The owner verified WASD, Space, right-click camera orbit, and mouse-wheel zoom in both clients on 2026-12-11.
@@ -52,7 +52,7 @@ rojo build --output build/CopyChaos-prototype.rbxlx
 
 The Copy and Disconnect buttons were exercised in an earlier local two-client Studio session on 2026-12-11, before the latest jump-edge fix. A fresh build containing the primary jump fix opened in Studio, but its Server & Clients test started only a server window; Studio did not launch client windows. The final acknowledgement and cooldown edits were rebuilt afterward. Sustained movement, running, jumps, target switching, beam visibility, and the four-client chain remain unverified against the latest source. See [DEVELOPMENT.md](DEVELOPMENT.md) for the current evidence and remaining checks.
 
-The arena and selection checks are verified; movement copying has been implemented and is still in two-client gameplay verification. See [DEVELOPMENT.md](DEVELOPMENT.md) for tested behavior and remaining checks. [Roblox Studio testing modes](https://create.roblox.com/docs/studio/testing-modes)
+The arena and selection checks are verified. Movement copying is implemented but awaits two-client gameplay verification. See [DEVELOPMENT.md](DEVELOPMENT.md) for evidence and remaining checks. [Roblox Studio testing modes](https://create.roblox.com/docs/studio/testing-modes)
 
 ## Structure
 
@@ -72,3 +72,5 @@ The team repository is [COPY-CHAOS/CopyChaos](https://github.com/COPY-CHAOS/Copy
 Use your GitHub `noreply` email for commits if you keep your personal email private. Set it in this repository with `git config --local user.email <your-GitHub-noreply-address>`. [GitHub commit email settings](https://docs.github.com/en/account-and-profile/concepts/email-addresses)
 
 See [DEVELOPMENT.md](DEVELOPMENT.md) for verification results and current blockers. [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) captures the game design, architecture, and roadmap for future development sessions.
+
+For teammate setup, current branch state, and the next assignment, see [HANDOVER.md](HANDOVER.md) and [AGENTS.md](AGENTS.md).
