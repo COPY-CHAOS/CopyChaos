@@ -74,3 +74,7 @@ Use your GitHub `noreply` email for commits if you keep your personal email priv
 See [DEVELOPMENT.md](DEVELOPMENT.md) for verification results and current blockers. [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) captures the game design, architecture, and roadmap for future development sessions.
 
 For teammate setup, current branch state, and the next assignment, see [HANDOVER.md](HANDOVER.md) and [AGENTS.md](AGENTS.md).
+
+## Copy the Move V4
+
+Build the playable update with `rojo build v4.project.json --output build/CopyTheMove_V4.rbxl`. Open it in Studio and use Play to start the harbor, then use the side Play button or the queue pad. One player can practice with the Noob in Studio. Production requires at least two players. The legacy default project remains available for older branches.

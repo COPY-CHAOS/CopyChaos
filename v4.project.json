@@ -1,0 +1,61 @@
+{
+  "name": "CopyTheMove_V4",
+  "serveAddress": "127.0.0.1",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$className": "Workspace",
+      "$ignoreUnknownInstances": true,
+      "Coast": {
+        "$path": "v4/Coast.rbxm"
+      },
+      "Arena": {
+        "$path": "v4/Arena.rbxm"
+      },
+      "Lobby": {
+        "$path": "v4/Lobby.rbxm"
+      }
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "$ignoreUnknownInstances": true,
+      "CopyChaos": {
+        "$className": "Folder",
+        "Shared": {
+          "$path": "v4/shared"
+        }
+      }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "$ignoreUnknownInstances": true,
+      "CopyChaos": {
+        "$path": "v4/server"
+      }
+    },
+    "ServerStorage": {
+      "$className": "ServerStorage",
+      "$ignoreUnknownInstances": true,
+      "CopyChaosArenaTemplates": {
+        "$className": "Folder",
+        "FracturedSky": {
+          "$path": "src/arena/templates/FracturedSky.model.json"
+        },
+        "ChaosRing": {
+          "$path": "src/arena/templates/ChaosRing.model.json"
+        }
+      }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "$ignoreUnknownInstances": true,
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "$ignoreUnknownInstances": true,
+        "CopyChaos": {
+          "$path": "v4/client"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,199 @@
+--!strict
+local player = game:GetService("Players").LocalPlayer
+local gui = player:WaitForChild("PlayerGui")
+local root = game:GetService("ReplicatedStorage"):WaitForChild("CopyChaos")
+local match = root:WaitForChild("MatchAction") :: RemoteEvent
+local config = require(root.Shared.MatchConfig)
+local tween = game:GetService("TweenService")
+local debris = game:GetService("Debris")
+local audio = game:GetService("SoundService")
+local function note(pitch: number, music: boolean?)
+	local gain = player:GetAttribute(if music then "MusicVolume" else "SFXVolume") or 0.25
+	if gain<=0 then return end
+	local sound = Instance.new("Sound")
+	sound.Name = if music then "GardenNote" else "Cue"
+	sound.SoundId = "rbxasset://sounds/volume_slider.ogg"
+	sound.Volume = gain*(if music then 0.18 else 0.38)
+	sound.PlaybackSpeed = pitch
+	if music then
+		local echo = Instance.new("EchoSoundEffect")
+		echo.Delay = 0.32
+		echo.Feedback = 0.28
+		echo.WetLevel = -10
+		echo.Parent = sound
+	end
+	sound.Parent = audio
+	sound:Play()
+	debris:AddItem(sound,3)
+end
+local wind = Instance.new("Sound")
+wind.Name = "SkyWind"
+wind.SoundId = "rbxasset://sounds/action_falling.ogg"
+wind.Looped = true
+wind.PlaybackSpeed = 0.68
+wind.Parent = audio
+local function ambience()
+	local here = player:GetAttribute("InCopyChaosLobby")==true
+	wind.Volume = (player:GetAttribute("SFXVolume") or 0.5)*0.055
+	wind.Playing = here and wind.Volume>0
+end
+player:GetAttributeChangedSignal("SFXVolume"):Connect(ambience)
+player:GetAttributeChangedSignal("InCopyChaosLobby"):Connect(ambience)
+ambience()
+task.spawn(function()
+	local melody = {0,7,12,0,9,7,4,0,-3,4,9,0,7,2,0,0}
+	while gui.Parent do
+		for i,semitones in melody do
+			if player:GetAttribute("InCopyChaosLobby") and (semitones~=0 or i==1) then
+				note(0.55*2^(semitones/12),true)
+			end
+			task.wait(0.82)
+		end
+	end
+end)
+
+local function reduced(): boolean return player:GetAttribute("ReducedFX")==true end
+local function attach(button: Instance)
+	if not button:IsA("GuiButton") or button:FindFirstChild("FeedbackScale") then return end
+	local scale = Instance.new("UIScale")
+	scale.Name = "FeedbackScale"
+	scale.Parent = button
+	local function resize(value: number)
+		tween:Create(scale,TweenInfo.new(0.12),{Scale=if reduced() then 1 else value}):Play()
+	end
+	button.MouseEnter:Connect(function() resize(1.035) end)
+	button.MouseLeave:Connect(function() resize(1) end)
+	button.MouseButton1Down:Connect(function() resize(0.94) end)
+	button.MouseButton1Up:Connect(function() resize(1) end)
+	button.Activated:Connect(function()
+		resize(1)
+		note(if button.Name=="Disconnect" then 0.65 elseif button.Name=="Copy" then 1.5 else 1.1)
+	end)
+end
+gui.DescendantAdded:Connect(attach)
+for _,obj in gui:GetDescendants() do attach(obj) end
+
+local overlay = Instance.new("ScreenGui")
+overlay.Name = "MatchFeedback"
+overlay.DisplayOrder = 7
+overlay.IgnoreGuiInset = true
+overlay.ResetOnSpawn = false
+overlay.Parent = gui
+local wash = Instance.new("Frame")
+wash.Size = UDim2.fromScale(1,1)
+wash.BackgroundTransparency = 1
+wash.BackgroundColor3 = Color3.fromRGB(65,47,138)
+wash.Parent = overlay
+local banner = Instance.new("TextLabel")
+banner.Size = UDim2.new(1,0,0,55)
+banner.Position = UDim2.fromScale(0,0.53)
+banner.BackgroundTransparency = 1
+banner.TextColor3 = Color3.fromRGB(159,255,244)
+banner.TextStrokeTransparency = 0.15
+banner.Font = Enum.Font.GothamBlack
+banner.Font=Enum.Font.FredokaOne
+banner.TextSize=86
+banner.AnchorPoint=Vector2.new(.5,.5)
+banner.Position=UDim2.fromScale(.5,.6)
+local scale=Instance.new("UIScale",banner)
+local outline=Instance.new("UIStroke",banner)
+outline.Thickness=5
+outline.Color=Color3.fromRGB(13,22,68)
+banner.Text = ""
+banner.Parent = overlay
+local function show(text: string)
+	banner.Text = text
+ banner.TextColor3=if text=="GO!" then Color3.fromRGB(69,255,138) else Color3.fromRGB(255,215,64)
+ outline.Transparency=0
+ scale.Scale=if reduced() then 1 else .48
+ tween:Create(scale,TweenInfo.new(.29,Enum.EasingStyle.Back),{Scale=1}):Play()
+ tween:Create(outline,TweenInfo.new(.33,Enum.EasingStyle.Quad,Enum.EasingDirection.Out,0,false,.54),{Transparency=1}):Play()
+	banner.TextTransparency = 0
+	banner.TextStrokeTransparency = 0.15
+	tween:Create(banner,TweenInfo.new(0.35,Enum.EasingStyle.Quad,Enum.EasingDirection.Out,0,false,0.55),
+		{TextTransparency=1,TextStrokeTransparency=1}):Play()
+end
+
+-- Native adaptation of the Motion Tools Arrival Pulse, one burst, no continuous emitter.
+local function burst(color: Color3)
+	if reduced() then return end
+	local part = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not part then return end
+	local fx = Instance.new("ParticleEmitter")
+	fx.Rate = 0
+	fx.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	fx.Color = ColorSequence.new(color)
+	fx.Size = NumberSequence.new(0.6,0)
+	fx.Lifetime = NumberRange.new(0.6)
+	fx.Speed = NumberRange.new(1,6)
+	fx.SpreadAngle = Vector2.new(180,180)
+	fx.LightEmission = 0.7
+	fx.Parent = part
+	fx:Emit(20)
+	debris:AddItem(fx,1)
+end
+match:GetAttributeChangedSignal("Seconds"):Connect(function()
+	local n = match:GetAttribute("Seconds")
+	if player:GetAttribute("Queued") and n and n>0 and n<=3 then
+		show(tostring(n))
+		note(1.5-n*0.2)
+		if n==1 and not reduced() then
+			tween:Create(wash,TweenInfo.new(0.85),{BackgroundTransparency=0.45}):Play()
+			task.delay(1.1,function() tween:Create(wash,TweenInfo.new(0.3),{BackgroundTransparency=1}):Play() end)
+		end
+	end
+end)
+player:GetAttributeChangedSignal("Vote"):Connect(function()
+	if player:GetAttribute("Vote") then note(1.45) end
+end)
+player:GetAttributeChangedSignal("Queued"):Connect(function()
+	if player:GetAttribute("Queued") then note(0.85) end
+end)
+local balance = player:GetAttribute("Coins") or 0
+player:GetAttributeChangedSignal("Coins"):Connect(function()
+	local previous = balance
+	balance = player:GetAttribute("Coins") or 0
+	if balance>previous then
+		burst(Color3.fromRGB(255,173,59))
+		note(1.3)
+		task.delay(0.13,function() note(1.7) end)
+	end
+end)
+local warnings: {RBXScriptConnection} = {}
+player:GetAttributeChangedSignal("MatchId"):Connect(function()
+	for _,connection in warnings do connection:Disconnect() end
+	table.clear(warnings)
+	local serial = player:GetAttribute("MatchId")
+	if not serial then return end
+	task.delay(0.15,function()
+		if player:GetAttribute("MatchId")~=serial then return end
+		local id = match:GetAttribute("Map")
+		show("GO!")
+		burst(Color3.fromRGB(56,242,255))
+		note(1.75)
+		local map = id and workspace:FindFirstChild(id)
+		local tiles = map and map:FindFirstChild("DisappearingTiles",true)
+		if not tiles then return end
+		for _,tile in tiles:GetChildren() do
+			if tile:IsA("BasePart") then
+				table.insert(warnings,tile:GetPropertyChangedSignal("Color"):Connect(function()
+					local char = player.Character
+					if char and tile.Color.R>0.95 and (char:GetPivot().Position-tile.Position).Magnitude<22 then note(0.55) end
+				end))
+			end
+		end
+	end)
+end)
+local function chord(tones: {number})
+ for i,pitch in tones do task.delay((i-1)*.115,function() note(pitch) end) end
+end
+root:WaitForChild("Results").OnClientEvent:Connect(function(list)
+ for _,row in list do
+  if row.id==player.UserId then
+   if row.winner then chord({1,1.26,1.5,2,1.5,2}) else chord({1,.94,1.18}) end
+  end
+ end
+end)
+root:WaitForChild("TrailShop").OnClientEvent:Connect(function(result)
+ if result=="Claimed" then chord({1,1.3,1.67,2}) burst(Color3.fromRGB(255,189,26)) end
+end)
