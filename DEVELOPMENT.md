@@ -90,3 +90,9 @@ Before treating movement copy as playable, run two clients on the latest build. 
 - `rojo build --output build/CopyChaos-prototype.rbxlx` passed on the merged source. `git diff --check main..codex/movement-copying` passed before merge.
 - GitHub now reports `origin/main` at `2badb8d`, equal to local `main`; the repository is private. The source branch remains available at `origin/codex/movement-copying` commit `411ac61`.
 - No Roblox Studio or multiplayer test was run during this merge. Direction/run/jump copying, switching, Disconnect during motion, chain behavior, and lifecycle cases remain unverified. The known jump-counter hardening issue is still open.
+
+## V4 test notes
+
+Build with `rojo build v4.project.json --output build/CopyTheMove_V4.rbxl` and generate a map with `rojo sourcemap v4.project.json --output build/v4-map.json`. Avoid syncing the default or harbor project into a V4 session.
+
+Solo Studio checks covered three vote selections, launches, Noob Copy and Copy Me, return to lobby, lift cleanup, reward credit, shop equip, and mobile settings, visibility and voting controls. The economy transaction tests checked all seven days, repeat claims, rollover and duplicate grant protection. Studio captures showed UI but no 3D scene. Visually inspect each map on a rendering device and verify audio, performance and saving across reconnects in a published private test experience before release. Still run the two-client copy, switch, jump and disconnect checks and four-client chain and cycle tests in AGENTS.md. The solo test is not evidence of multiplayer replication.

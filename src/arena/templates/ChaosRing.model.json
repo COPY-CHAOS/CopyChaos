@@ -1,0 +1,1681 @@
+{
+  "ClassName": "Model",
+  "Children": [
+    {
+      "Name": "RingCore",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": true,
+        "Size": [
+          5,
+          48,
+          48
+        ],
+        "CFrame": [
+          0,
+          50,
+          0,
+          0,
+          -1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "Color": [
+          0.09,
+          0.13,
+          0.23
+        ],
+        "Material": "Slate",
+        "Shape": "Cylinder"
+      }
+    },
+    {
+      "Name": "OuterRing01",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": true,
+        "Size": [
+          4,
+          28,
+          24
+        ],
+        "CFrame": [
+          68.0,
+          54,
+          0.0,
+          0,
+          -1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "Color": [
+          0.13,
+          0.18,
+          0.31
+        ],
+        "Material": "Slate",
+        "Shape": "Cylinder"
+      }
+    },
+    {
+      "Name": "Connector01",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": true,
+        "Size": [
+          19,
+          2,
+          10
+        ],
+        "CFrame": [
+          41.48,
+          53,
+          0.0,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "Color": [
+          0.07,
+          0.36,
+          0.5
+        ],
+        "Material": "Metal"
+      }
+    },
+    {
+      "Name": "GapMarker01",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "Size": [
+          0.18,
+          5,
+          5
+        ],
+        "CFrame": [
+          56.44,
+          56,
+          0.0,
+          0,
+          -1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "Color": [
+          0.9,
+          0.32,
+          0.1
+        ],
+        "Material": "Neon",
+        "Shape": "Cylinder"
+      }
+    },
+    {
+      "Name": "OuterRing02",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": true,
+        "Size": [
+          4,
+          28,
+          24
+        ],
+        "CFrame": [
+          58.889727457341834,
+          48,
+          33.99999999999999,
+          0,
+          -1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "Color": [
+          0.13,
+          0.18,
+          0.31
+        ],
+        "Material": "Slate",
+        "Shape": "Cylinder"
+      }
+    },
+    {
+      "Name": "Connector02",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": true,
+        "Size": [
+          19,
+          2,
+          10
+        ],
+        "CFrame": [
+          35.922733748978516,
+          47,
+          20.739999999999995,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "Color": [
+          0.07,
+          0.36,
+          0.5
+        ],
+        "Material": "Metal"
+      }
+    },
+    {
+      "Name": "OuterRing03",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": true,
+        "Size": [
+          4,
+          28,
+          24
+        ],
+        "CFrame": [
+          34.00000000000001,
+          54,
+          58.88972745734183,
+          0,
+          -1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "Color": [
+          0.13,
+          0.18,
+          0.31
+        ],
+        "Material": "Slate",
+        "Shape": "Cylinder"
+      }
+    },
+    {
+      "Name": "Connector03",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": true,
+        "Size": [
+          19,
+          2,
+          10
+        ],
+        "CFrame": [
+          20.740000000000006,
+          53,
+          35.922733748978516,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "Color": [
+          0.07,
+          0.36,
+          0.5
+        ],
+        "Material": "Metal"
+      }
+    },
+    {
+      "Name": "OuterRing04",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": true,
+        "Size": [
+          4,
+          28,
+          24
+        ],
+        "CFrame": [
+          4.1637991171010006e-15,
+          48,
+          68.0,
+          0,
+          -1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "Color": [
+          0.13,
+          0.18,
+          0.31
+        ],
+        "Material": "Slate",
+        "Shape": "Cylinder"
+      }
+    },
+    {
+      "Name": "Connector04",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": true,
+        "Size": [
+          19,
+          2,
+          10
+        ],
+        "CFrame": [
+          2.5399174614316103e-15,
+          47,
+          41.48,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "Color": [
+          0.07,
+          0.36,
+          0.5
+        ],
+        "Material": "Metal"
+      }
+    },
+    {
+      "Name": "GapMarker04",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "Size": [
+          0.18,
+          5,
+          5
+        ],
+        "CFrame": [
+          3.4559532671938303e-15,
+          50,
+          56.44,
+          0,
+          -1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "Color": [
+          0.9,
+          0.32,
+          0.1
+        ],
+        "Material": "Neon",
+        "Shape": "Cylinder"
+      }
+    },
+    {
+      "Name": "OuterRing05",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": true,
+        "Size": [
+          4,
+          28,
+          24
+        ],
+        "CFrame": [
+          -33.999999999999986,
+          54,
+          58.889727457341834,
+          0,
+          -1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "Color": [
+          0.13,
+          0.18,
+          0.31
+        ],
+        "Material": "Slate",
+        "Shape": "Cylinder"
+      }
+    },
+    {
+      "Name": "Connector05",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": true,
+        "Size": [
+          19,
+          2,
+          10
+        ],
+        "CFrame": [
+          -20.73999999999999,
+          53,
+          35.922733748978516,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "Color": [
+          0.07,
+          0.36,
+          0.5
+        ],
+        "Material": "Metal"
+      }
+    },
+    {
+      "Name": "OuterRing06",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": true,
+        "Size": [
+          4,
+          28,
+          24
+        ],
+        "CFrame": [
+          -58.889727457341834,
+          48,
+          33.99999999999999,
+          0,
+          -1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "Color": [
+          0.13,
+          0.18,
+          0.31
+        ],
+        "Material": "Slate",
+        "Shape": "Cylinder"
+      }
+    },
+    {
+      "Name": "Connector06",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": true,
+        "Size": [
+          19,
+          2,
+          10
+        ],
+        "CFrame": [
+          -35.922733748978516,
+          47,
+          20.739999999999995,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "Color": [
+          0.07,
+          0.36,
+          0.5
+        ],
+        "Material": "Metal"
+      }
+    },
+    {
+      "Name": "OuterRing07",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": true,
+        "Size": [
+          4,
+          28,
+          24
+        ],
+        "CFrame": [
+          -68.0,
+          54,
+          8.327598234202001e-15,
+          0,
+          -1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "Color": [
+          0.13,
+          0.18,
+          0.31
+        ],
+        "Material": "Slate",
+        "Shape": "Cylinder"
+      }
+    },
+    {
+      "Name": "Connector07",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": true,
+        "Size": [
+          19,
+          2,
+          10
+        ],
+        "CFrame": [
+          -41.48,
+          53,
+          5.0798349228632206e-15,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "Color": [
+          0.07,
+          0.36,
+          0.5
+        ],
+        "Material": "Metal"
+      }
+    },
+    {
+      "Name": "GapMarker07",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "Size": [
+          0.18,
+          5,
+          5
+        ],
+        "CFrame": [
+          -56.44,
+          56,
+          6.911906534387661e-15,
+          0,
+          -1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "Color": [
+          0.9,
+          0.32,
+          0.1
+        ],
+        "Material": "Neon",
+        "Shape": "Cylinder"
+      }
+    },
+    {
+      "Name": "OuterRing08",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": true,
+        "Size": [
+          4,
+          28,
+          24
+        ],
+        "CFrame": [
+          -58.88972745734184,
+          48,
+          -33.99999999999998,
+          0,
+          -1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "Color": [
+          0.13,
+          0.18,
+          0.31
+        ],
+        "Material": "Slate",
+        "Shape": "Cylinder"
+      }
+    },
+    {
+      "Name": "Connector08",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": true,
+        "Size": [
+          19,
+          2,
+          10
+        ],
+        "CFrame": [
+          -35.92273374897852,
+          47,
+          -20.739999999999988,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "Color": [
+          0.07,
+          0.36,
+          0.5
+        ],
+        "Material": "Metal"
+      }
+    },
+    {
+      "Name": "OuterRing09",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": true,
+        "Size": [
+          4,
+          28,
+          24
+        ],
+        "CFrame": [
+          -34.00000000000003,
+          54,
+          -58.88972745734182,
+          0,
+          -1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "Color": [
+          0.13,
+          0.18,
+          0.31
+        ],
+        "Material": "Slate",
+        "Shape": "Cylinder"
+      }
+    },
+    {
+      "Name": "Connector09",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": true,
+        "Size": [
+          19,
+          2,
+          10
+        ],
+        "CFrame": [
+          -20.740000000000016,
+          53,
+          -35.92273374897851,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "Color": [
+          0.07,
+          0.36,
+          0.5
+        ],
+        "Material": "Metal"
+      }
+    },
+    {
+      "Name": "OuterRing10",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": true,
+        "Size": [
+          4,
+          28,
+          24
+        ],
+        "CFrame": [
+          -1.2491397351303002e-14,
+          48,
+          -68.0,
+          0,
+          -1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "Color": [
+          0.13,
+          0.18,
+          0.31
+        ],
+        "Material": "Slate",
+        "Shape": "Cylinder"
+      }
+    },
+    {
+      "Name": "Connector10",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": true,
+        "Size": [
+          19,
+          2,
+          10
+        ],
+        "CFrame": [
+          -7.619752384294832e-15,
+          47,
+          -41.48,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "Color": [
+          0.07,
+          0.36,
+          0.5
+        ],
+        "Material": "Metal"
+      }
+    },
+    {
+      "Name": "GapMarker10",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": false,
+        "Size": [
+          0.18,
+          5,
+          5
+        ],
+        "CFrame": [
+          -1.0367859801581492e-14,
+          50,
+          -56.44,
+          0,
+          -1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "Color": [
+          0.9,
+          0.32,
+          0.1
+        ],
+        "Material": "Neon",
+        "Shape": "Cylinder"
+      }
+    },
+    {
+      "Name": "OuterRing11",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": true,
+        "Size": [
+          4,
+          28,
+          24
+        ],
+        "CFrame": [
+          34.00000000000001,
+          54,
+          -58.88972745734183,
+          0,
+          -1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "Color": [
+          0.13,
+          0.18,
+          0.31
+        ],
+        "Material": "Slate",
+        "Shape": "Cylinder"
+      }
+    },
+    {
+      "Name": "Connector11",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": true,
+        "Size": [
+          19,
+          2,
+          10
+        ],
+        "CFrame": [
+          20.740000000000006,
+          53,
+          -35.922733748978516,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "Color": [
+          0.07,
+          0.36,
+          0.5
+        ],
+        "Material": "Metal"
+      }
+    },
+    {
+      "Name": "OuterRing12",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": true,
+        "Size": [
+          4,
+          28,
+          24
+        ],
+        "CFrame": [
+          58.889727457341806,
+          48,
+          -34.00000000000003,
+          0,
+          -1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "Color": [
+          0.13,
+          0.18,
+          0.31
+        ],
+        "Material": "Slate",
+        "Shape": "Cylinder"
+      }
+    },
+    {
+      "Name": "Connector12",
+      "ClassName": "Part",
+      "Properties": {
+        "Anchored": true,
+        "CanCollide": true,
+        "Size": [
+          19,
+          2,
+          10
+        ],
+        "CFrame": [
+          35.9227337489785,
+          47,
+          -20.740000000000016,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "Color": [
+          0.07,
+          0.36,
+          0.5
+        ],
+        "Material": "Metal"
+      }
+    },
+    {
+      "Name": "SpawnPoints",
+      "ClassName": "Folder",
+      "Children": [
+        {
+          "Name": "Spawn01",
+          "ClassName": "SpawnLocation",
+          "Properties": {
+            "Anchored": true,
+            "CanCollide": true,
+            "Size": [
+              4,
+              0.25,
+              4
+            ],
+            "CFrame": [
+              20.0,
+              53,
+              0.0,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.08,
+              0.65,
+              0.82
+            ],
+            "Material": "Neon"
+          }
+        },
+        {
+          "Name": "Spawn02",
+          "ClassName": "SpawnLocation",
+          "Properties": {
+            "Anchored": true,
+            "CanCollide": true,
+            "Size": [
+              4,
+              0.25,
+              4
+            ],
+            "CFrame": [
+              17.320508075688775,
+              53,
+              9.999999999999998,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.08,
+              0.65,
+              0.82
+            ],
+            "Material": "Neon"
+          }
+        },
+        {
+          "Name": "Spawn03",
+          "ClassName": "SpawnLocation",
+          "Properties": {
+            "Anchored": true,
+            "CanCollide": true,
+            "Size": [
+              4,
+              0.25,
+              4
+            ],
+            "CFrame": [
+              10.000000000000002,
+              53,
+              17.32050807568877,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.08,
+              0.65,
+              0.82
+            ],
+            "Material": "Neon"
+          }
+        },
+        {
+          "Name": "Spawn04",
+          "ClassName": "SpawnLocation",
+          "Properties": {
+            "Anchored": true,
+            "CanCollide": true,
+            "Size": [
+              4,
+              0.25,
+              4
+            ],
+            "CFrame": [
+              1.2246467991473533e-15,
+              53,
+              20.0,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.08,
+              0.65,
+              0.82
+            ],
+            "Material": "Neon"
+          }
+        },
+        {
+          "Name": "Spawn05",
+          "ClassName": "SpawnLocation",
+          "Properties": {
+            "Anchored": true,
+            "CanCollide": true,
+            "Size": [
+              4,
+              0.25,
+              4
+            ],
+            "CFrame": [
+              -9.999999999999996,
+              53,
+              17.320508075688775,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.08,
+              0.65,
+              0.82
+            ],
+            "Material": "Neon"
+          }
+        },
+        {
+          "Name": "Spawn06",
+          "ClassName": "SpawnLocation",
+          "Properties": {
+            "Anchored": true,
+            "CanCollide": true,
+            "Size": [
+              4,
+              0.25,
+              4
+            ],
+            "CFrame": [
+              -17.320508075688775,
+              53,
+              9.999999999999998,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.08,
+              0.65,
+              0.82
+            ],
+            "Material": "Neon"
+          }
+        },
+        {
+          "Name": "Spawn07",
+          "ClassName": "SpawnLocation",
+          "Properties": {
+            "Anchored": true,
+            "CanCollide": true,
+            "Size": [
+              4,
+              0.25,
+              4
+            ],
+            "CFrame": [
+              -20.0,
+              53,
+              2.4492935982947065e-15,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.08,
+              0.65,
+              0.82
+            ],
+            "Material": "Neon"
+          }
+        },
+        {
+          "Name": "Spawn08",
+          "ClassName": "SpawnLocation",
+          "Properties": {
+            "Anchored": true,
+            "CanCollide": true,
+            "Size": [
+              4,
+              0.25,
+              4
+            ],
+            "CFrame": [
+              -17.320508075688778,
+              53,
+              -9.999999999999995,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.08,
+              0.65,
+              0.82
+            ],
+            "Material": "Neon"
+          }
+        },
+        {
+          "Name": "Spawn09",
+          "ClassName": "SpawnLocation",
+          "Properties": {
+            "Anchored": true,
+            "CanCollide": true,
+            "Size": [
+              4,
+              0.25,
+              4
+            ],
+            "CFrame": [
+              -10.000000000000009,
+              53,
+              -17.32050807568877,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.08,
+              0.65,
+              0.82
+            ],
+            "Material": "Neon"
+          }
+        },
+        {
+          "Name": "Spawn10",
+          "ClassName": "SpawnLocation",
+          "Properties": {
+            "Anchored": true,
+            "CanCollide": true,
+            "Size": [
+              4,
+              0.25,
+              4
+            ],
+            "CFrame": [
+              -3.673940397442059e-15,
+              53,
+              -20.0,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.08,
+              0.65,
+              0.82
+            ],
+            "Material": "Neon"
+          }
+        },
+        {
+          "Name": "Spawn11",
+          "ClassName": "SpawnLocation",
+          "Properties": {
+            "Anchored": true,
+            "CanCollide": true,
+            "Size": [
+              4,
+              0.25,
+              4
+            ],
+            "CFrame": [
+              10.000000000000002,
+              53,
+              -17.32050807568877,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.08,
+              0.65,
+              0.82
+            ],
+            "Material": "Neon"
+          }
+        },
+        {
+          "Name": "Spawn12",
+          "ClassName": "SpawnLocation",
+          "Properties": {
+            "Anchored": true,
+            "CanCollide": true,
+            "Size": [
+              4,
+              0.25,
+              4
+            ],
+            "CFrame": [
+              17.320508075688767,
+              53,
+              -10.000000000000009,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1
+            ],
+            "Color": [
+              0.08,
+              0.65,
+              0.82
+            ],
+            "Material": "Neon"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Hazards",
+      "ClassName": "Folder",
+      "Children": [
+        {
+          "Name": "DisappearingTiles",
+          "ClassName": "Folder",
+          "Children": [
+            {
+              "Name": "Tile01",
+              "ClassName": "Part",
+              "Properties": {
+                "Anchored": true,
+                "CanCollide": true,
+                "Size": [
+                  7,
+                  1,
+                  7
+                ],
+                "CFrame": [
+                  27,
+                  53,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "Color": [
+                  0.12,
+                  0.52,
+                  0.68
+                ],
+                "Material": "Metal"
+              }
+            },
+            {
+              "Name": "Tile02",
+              "ClassName": "Part",
+              "Properties": {
+                "Anchored": true,
+                "CanCollide": true,
+                "Size": [
+                  7,
+                  1,
+                  7
+                ],
+                "CFrame": [
+                  34,
+                  53,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "Color": [
+                  0.12,
+                  0.52,
+                  0.68
+                ],
+                "Material": "Metal"
+              }
+            },
+            {
+              "Name": "Tile03",
+              "ClassName": "Part",
+              "Properties": {
+                "Anchored": true,
+                "CanCollide": true,
+                "Size": [
+                  7,
+                  1,
+                  7
+                ],
+                "CFrame": [
+                  41,
+                  53,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "Color": [
+                  0.12,
+                  0.52,
+                  0.68
+                ],
+                "Material": "Metal"
+              }
+            },
+            {
+              "Name": "Tile04",
+              "ClassName": "Part",
+              "Properties": {
+                "Anchored": true,
+                "CanCollide": true,
+                "Size": [
+                  7,
+                  1,
+                  7
+                ],
+                "CFrame": [
+                  48,
+                  53,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "Color": [
+                  0.12,
+                  0.52,
+                  0.68
+                ],
+                "Material": "Metal"
+              }
+            }
+          ]
+        },
+        {
+          "Name": "MovingPlatform01",
+          "ClassName": "Model",
+          "Children": [
+            {
+              "Name": "Platform",
+              "ClassName": "Part",
+              "Properties": {
+                "Anchored": true,
+                "CanCollide": true,
+                "Size": [
+                  10,
+                  1.5,
+                  10
+                ],
+                "CFrame": [
+                  49.5,
+                  53.0,
+                  50.5,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "Color": [
+                  0.08,
+                  0.55,
+                  0.72
+                ],
+                "Material": "Metal"
+              }
+            },
+            {
+              "Name": "Waypoints",
+              "ClassName": "Folder",
+              "Children": [
+                {
+                  "Name": "Waypoint01",
+                  "ClassName": "Part",
+                  "Properties": {
+                    "Anchored": true,
+                    "CanCollide": false,
+                    "Size": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "CFrame": [
+                      46,
+                      53,
+                      47,
+                      1,
+                      0,
+                      0,
+                      0,
+                      1,
+                      0,
+                      0,
+                      0,
+                      1
+                    ],
+                    "Color": [
+                      0.08,
+                      0.42,
+                      0.56
+                    ],
+                    "Material": "SmoothPlastic",
+                    "CanTouch": false,
+                    "CanQuery": false,
+                    "Transparency": 1
+                  }
+                },
+                {
+                  "Name": "Waypoint02",
+                  "ClassName": "Part",
+                  "Properties": {
+                    "Anchored": true,
+                    "CanCollide": false,
+                    "Size": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "CFrame": [
+                      53,
+                      53,
+                      54,
+                      1,
+                      0,
+                      0,
+                      0,
+                      1,
+                      0,
+                      0,
+                      0,
+                      1
+                    ],
+                    "Color": [
+                      0.08,
+                      0.42,
+                      0.56
+                    ],
+                    "Material": "SmoothPlastic",
+                    "CanTouch": false,
+                    "CanQuery": false,
+                    "Transparency": 1
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "Name": "RotatingObstacle01",
+          "ClassName": "Model",
+          "Children": [
+            {
+              "Name": "Rotor",
+              "ClassName": "Part",
+              "Properties": {
+                "Anchored": true,
+                "CanCollide": true,
+                "Size": [
+                  3,
+                  1,
+                  20
+                ],
+                "CFrame": [
+                  0,
+                  54,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "Color": [
+                  0.95,
+                  0.34,
+                  0.12
+                ],
+                "Material": "Neon"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
