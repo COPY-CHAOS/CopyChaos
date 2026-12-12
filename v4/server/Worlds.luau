@@ -250,7 +250,7 @@ local function sky()
   for j=1,5 do part(d,"Boulder",V(4,3,5),CF(x-j*1.5,1,z+j)*A(j,j*.6,.2),"7b8792",rock) end
  end end
  for i=1,24 do
-  local cf=A(0,i*math.pi/12,0)*CF(0,-46+math.sin(i)*9,-175)
+  local cf=A(0,i*math.pi/12,0)*CF(0,-46+math.sin(i)*9,-245)
   for j=-1,1 do part(d,"Mist",V(86,24-math.abs(j)*9,68),cf*CF(j*30,-j*j*3,0),"f9fbff",nil,false,Enum.PartType.Ball) end
  end
  return m
