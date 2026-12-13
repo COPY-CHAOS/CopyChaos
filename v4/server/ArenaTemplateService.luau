@@ -32,6 +32,21 @@ function ArenaTemplateService.create(templateName: string, targetPivot: CFrame, 
 	assert(destination == Workspace or destination:IsDescendantOf(Workspace), "Arena session parent must be inside Workspace")
 
 	local clone = if original then source else source:Clone()
+	local ownedHazards: Instance? = nil
+	-- Reuse the authored hazard fixture sets on every V4 map. Their authored
+	-- coordinates are transformed from the source map pivot to the destination.
+	local hazardSourceName = if templateName == "SkyIslands" then "FracturedSky" else "ChaosRing"
+	local hazardSource = templates and templates:FindFirstChild(hazardSourceName)
+	local sourceHazards = hazardSource and hazardSource:FindFirstChild("Hazards")
+	if not clone:FindFirstChild("Hazards") and sourceHazards and sourceHazards:IsA("Folder") and hazardSource and hazardSource:IsA("Model") then
+		local hazards = sourceHazards:Clone()
+		local delta = clone:GetPivot() * hazardSource:GetPivot():Inverse()
+		for _, item in hazards:GetDescendants() do
+			if item:IsA("BasePart") then item.CFrame = delta * item.CFrame end
+		end
+		hazards.Parent = clone
+		ownedHazards = hazards
+	end
 	local spawnPoints = collectSpawnPoints(clone)
 	if not original then
 		clone:PivotTo(targetPivot)
@@ -72,7 +87,7 @@ function ArenaTemplateService.create(templateName: string, targetPivot: CFrame, 
 
 	function session.StartHazards()
 		assert(not destroyed, "Cannot start hazards for a destroyed arena session")
-		if attachment or original then return end
+		if attachment then return end
 		attachment = HazardControllers.startForArena(clone)
 	end
 
@@ -87,6 +102,7 @@ function ArenaTemplateService.create(templateName: string, targetPivot: CFrame, 
 			attachment.destroy()
 			attachment = nil
 		end
+		if ownedHazards then ownedHazards:Destroy(); ownedHazards = nil end
 		for _, player in ipairs(Players:GetPlayers()) do
 			if not original and player.RespawnLocation and spawnSet[player.RespawnLocation] then
 				player.RespawnLocation = nil

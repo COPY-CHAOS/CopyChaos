@@ -77,4 +77,6 @@ For teammate setup, current branch state, and the next assignment, see [HANDOVER
 
 ## Copy the Move V4
 
-Build the playable update with `rojo build v4.project.json --output build/CopyTheMove_V4.rbxl`. Open it in Studio and use Play to start the harbor, then use the side Play button or the queue pad. One player can practice with the Noob in Studio. Production requires at least two players. The legacy default project remains available for older branches.
+Build the playable update with `rojo build v4.project.json --output CopyTheMove_V4_Studio.rbxl`. Open it in Studio and use Play to start the harbor, then use the side Play button or the queue pad. One player can practice with the Noob in Studio. Production requires at least two players. The legacy default project remains available for older branches.
+
+The V4 source now injects the existing `ChaosRing` and `FracturedSky` hazard fixtures into the three active map sessions. Eliminated players are removed from scoring and copying, and can spectate survivors with the Next/Previous controls. These changes have passed a Rojo build; hazards, elimination, spectator camera behavior and Copy Chains still require Roblox Studio multiplayer verification.

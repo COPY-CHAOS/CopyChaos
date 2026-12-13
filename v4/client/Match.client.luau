@@ -33,6 +33,14 @@ local finish=U.button(gui,"Finish","End test",0,0,110,34,U.red,function() m:Fire
 finish.Position=UDim2.new(1,-115,.52,0)
 local clock=U.label(gui,"",5,0,142,35,23,U.gold)
 clock.Position=UDim2.new(0,4,0,0)
+local spectator=U.box(gui,0,0,330,58,U.ink,14)
+spectator.AnchorPoint=Vector2.new(.5,1)
+spectator.Position=UDim2.new(.5,0,1,-16)
+U.stroke(spectator,U.cyan,2)
+local previous=U.button(spectator,"Previous","PREVIOUS",7,9,105,40,U.blue,function() m:FireServer("SpectatePrevious") end)
+local watching=U.label(spectator,"Watching players",116,8,98,42,15,U.gold)
+watching.TextWrapped=true
+local nextButton=U.button(spectator,"Next","NEXT",218,9,105,40,U.blue,function() m:FireServer("SpectateNext") end)
 local results
 local function close() results.Visible=false p:SetAttribute("ResultsOpen",false) end
 results=U.panel(gui,"Results","Round results",600,382,close)
@@ -96,8 +104,9 @@ end)
 local function render()
  local queued=p:GetAttribute("Queued")==true
  local active=p:GetAttribute("MatchId")~=nil
+	local isSpectator=p:GetAttribute("Eliminated")==true
  local seconds=m:GetAttribute("Seconds")
- vote.Visible=queued and not active and not p:GetAttribute("MenuOpen") and (not seconds or seconds>3)
+	vote.Visible=queued and not active and not isSpectator and not p:GetAttribute("MenuOpen") and (not seconds or seconds>3)
  status.Text=(if seconds then "VOTE A MAP     •     " else "WAITING     •     ")..(m:GetAttribute("Summary") or "")
  if queued and results.Visible then close() end
  for id,label in cards do
@@ -107,13 +116,26 @@ local function render()
   label.Parent.Interactable=m:GetAttribute("Phase")=="Countdown"
   label.Parent.BackgroundColor3=if chosen then U.green else U.blue
  end
- finish.Visible=active and game:GetService("RunService"):IsStudio()
- clock.Visible=active
+	finish.Visible=active and not isSpectator and game:GetService("RunService"):IsStudio()
+	clock.Visible=active and not isSpectator
+	spectator.Visible=isSpectator
+	local targetId=p:GetAttribute("SpectatorTargetUserId")
+	local target=if typeof(targetId)=="number" then game.Players:GetPlayerByUserId(targetId) else nil
+	local humanoid=target and target.Character and target.Character:FindFirstChildOfClass("Humanoid")
+	local camera=workspace.CurrentCamera
+	if isSpectator then
+		watching.Text=if target then "Watching "..target.DisplayName else "Waiting for survivor"
+		if camera and humanoid then camera.CameraType=Enum.CameraType.Custom; camera.CameraSubject=humanoid end
+	elseif camera and p.Character then
+		local ownHumanoid=p.Character:FindFirstChildOfClass("Humanoid")
+		if ownHumanoid then camera.CameraType=Enum.CameraType.Custom; camera.CameraSubject=ownHumanoid end
+	end
 end
 p.AttributeChanged:Connect(render)
 m.AttributeChanged:Connect(render)
 render()
 while gui.Parent do
+	render()
  clock.Position=if gui.AbsoluteSize.Y<510 then UDim2.new(.62,0,0,0) else UDim2.new(0,4,0,0)
  local left=math.max(0,math.ceil((m:GetAttribute("EndsAt") or 0)-workspace:GetServerTimeNow()))
  clock.Text=string.format("%d:%02d",math.floor(left/60),left%60)
