@@ -246,7 +246,9 @@ local function validateCopyRequest(follower: Player, targetUserId: any): (Target
 	elseif RunService:IsStudio() and typeof(targetUserId) == "number" and isFinite(targetUserId) then
 		candidate = practice[targetUserId]
 	end
-	if not candidate or candidate == follower or not Targets.sameMatch(follower,candidate) then
+	if follower:GetAttribute("Eliminated") == true or not candidate or candidate == follower
+		or candidate:IsA("Player") and candidate:GetAttribute("Eliminated") == true
+		or not Targets.sameMatch(follower,candidate) then
 		return nil, "Invalid target."
 	end
 	local _, _, followerRoot = getLiveCharacter(follower)
@@ -354,7 +356,8 @@ end
 local function onMovement(player: Player, generation: any, sequence: any, direction: any, mode: any, jumpId: any, jumpEventId: any, matchId: unknown)
 	local state = states[player]
 	if not state or state.target then return end
-	if player:GetAttribute("InCopyChaosLobby") == true or player:GetAttribute("MatchId") ~= matchId then return end
+	if player:GetAttribute("InCopyChaosLobby") == true or player:GetAttribute("Eliminated") == true
+		or player:GetAttribute("MatchId") ~= matchId then return end
 	if not isPositiveInteger(generation) or generation ~= state.generation then return end
 	if not isPositiveInteger(sequence) or sequence <= state.sequence then return end
 	if typeof(jumpId) ~= "number" or not isFinite(jumpId) or jumpId % 1 ~= 0 or jumpId < 0 or jumpId > 2147483647 then return end

@@ -13,8 +13,10 @@ local Match = {}
 local studio = Run:IsStudio()
 local minimum = if studio then config.StudioMinimum else math.max(2,config.Minimum)
 local roster: {[Player]: Model} = {}
+local eliminated: {[Player]: boolean} = {}
 local arena: any = nil
 local endsAt = 0
+local fallThreshold = -math.huge
 local serial = 0
 local Coins=require(script.Parent.Coins)
 local results=Instance.new("RemoteEvent")
@@ -89,7 +91,19 @@ end
 
 local function home(player: Player)
 	if roster[player] then land(roster[player]) end
+	local character = player.Character
+	local rootPart = character and character:FindFirstChild("HumanoidRootPart")
+	if rootPart and rootPart:IsA("BasePart") then rootPart.Anchored = false end
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid and humanoid.Health > 0 then
+		humanoid.WalkSpeed = 16
+		humanoid.JumpPower = 50
+		humanoid.AutoRotate = true
+	end
 	roster[player] = nil
+	eliminated[player] = nil
+	player:SetAttribute("Eliminated", false)
+	player:SetAttribute("SpectatorTargetUserId", nil)
 	player:SetAttribute("MatchId",nil)
 	player:SetAttribute("InCopyChaosLobby",true)
 	local pad = workspace.Lobby.SpawnPoints.Spawn01
@@ -97,6 +111,46 @@ local function home(player: Player)
 	local detached,reason = pcall(Copy.detach,player)
 	if not detached then warn("Copy detach failed",reason) end
 	move(player,pad.CFrame)
+end
+
+local function pickSpectatorTarget(player: Player, direction: number?): Player?
+	local survivors = {}
+	for candidate in roster do
+		if candidate ~= player and live(candidate) then table.insert(survivors, candidate) end
+	end
+	table.sort(survivors, function(a,b) return a.UserId < b.UserId end)
+	if #survivors == 0 then player:SetAttribute("SpectatorTargetUserId", nil); return nil end
+	local current = player:GetAttribute("SpectatorTargetUserId")
+	local index = 0
+	for i,candidate in survivors do if candidate.UserId == current then index = i; break end end
+	index = ((index - 1 + (direction or 1)) % #survivors) + 1
+	player:SetAttribute("SpectatorTargetUserId", survivors[index].UserId)
+	return survivors[index]
+end
+
+local function eliminate(player: Player)
+	if not roster[player] then return end
+	local character = roster[player]
+	land(character)
+	roster[player] = nil
+	eliminated[player] = true
+	scores[player] = nil
+	player:SetAttribute("Eliminated", true)
+	player:SetAttribute("Queued", nil)
+	player:SetAttribute("Vote", nil)
+	player.RespawnLocation = nil
+	local characterNow = player.Character
+	local rootPart = characterNow and characterNow:FindFirstChild("HumanoidRootPart")
+	local humanoid = characterNow and characterNow:FindFirstChildOfClass("Humanoid")
+	if rootPart and rootPart:IsA("BasePart") and humanoid and humanoid.Health > 0 then
+		rootPart.Anchored = true
+		humanoid.WalkSpeed = 0
+		humanoid.JumpPower = 0
+		humanoid.AutoRotate = false
+	end
+	local detached, reason = pcall(Copy.detach, player)
+	if not detached then warn("Copy detach failed during elimination", reason) end
+	for spectator in eliminated do pickSpectatorTarget(spectator, 0) end
 end
 
 local function safely(callback: () -> ())
@@ -108,9 +162,12 @@ function Match.finish()
 	local session = arena
 	if not session then return end
 	arena = nil
+	fallThreshold = -math.huge
 	for char in flying do land(char) end
 	for player in roster do safely(function() home(player) end) end
+	for player in eliminated do safely(function() home(player) end) end
 	table.clear(roster)
+	table.clear(eliminated)
 	safely(Practice.stop)
 	safely(settle)
 	safely(session.Destroy)
@@ -134,10 +191,15 @@ local function launch(id: string, participants: {Player})
 	filter.FilterDescendantsInstances = {arena.Model}
 	filter.RespectCanCollide = true
 	local foundation = arena.Model:FindFirstChild("Platform") or arena.Model:FindFirstChild("RingCore") or arena.Model:FindFirstChild("CentralPlatform")
-	assert(foundation and foundation:IsA("BasePart") and foundation.Anchored and foundation.CanCollide,"Missing arena floor")
+	local floorSegments = arena.Model:FindFirstChild("HazardFloorSegments")
+	local segmentedFloor = floorSegments and floorSegments:IsA("Folder") and #floorSegments:GetChildren() > 0
+	assert(foundation and foundation:IsA("BasePart") and foundation.Anchored
+		and (foundation.CanCollide or segmentedFloor), "Missing arena floor")
+	local floorThickness = if foundation.Name == "RingCore" then foundation.Size.X else foundation.Size.Y
+	fallThreshold = foundation.Position.Y - floorThickness * 0.5 - 18
 	local floorOnly = RaycastParams.new()
 	floorOnly.FilterType = Enum.RaycastFilterType.Include
-	floorOnly.FilterDescendantsInstances = {foundation}
+	floorOnly.FilterDescendantsInstances = {if segmentedFloor then floorSegments else foundation}
 	for i,player in participants do
 		local pad = pads[i]
 		assert(live(player) and pad.Anchored and pad.Enabled and pad.Neutral,"Invalid participant or spawn")
@@ -160,6 +222,7 @@ local function launch(id: string, participants: {Player})
 		assert(part and (part.Position-spawnFrame.Position).Magnitude < 7,"Placement failed")
 		player:SetAttribute("InCopyChaosLobby",false)
 		player:SetAttribute("MatchId",serial)
+		player:SetAttribute("Eliminated", false)
 	end
 	arena.StartHazards()
 	if studio and config.StudioPractice and #participants==1 then Practice.start(arena.Model,serial) end
@@ -200,12 +263,29 @@ function Match.start()
 		if roster[player] then home(player) end
 	end
 	local function bind(player: Player)
-		player.CharacterRemoving:Connect(function() remove(player) end)
+		player.CharacterRemoving:Connect(function()
+			if roster[player] then eliminate(player) else remove(player) end
+		end)
+		player.CharacterAdded:Connect(function(character)
+			if not eliminated[player] then return end
+			task.spawn(function()
+				local rootPart = character:WaitForChild("HumanoidRootPart", 10)
+				local humanoid = character:WaitForChild("Humanoid", 10)
+				if not eliminated[player] or player.Character ~= character then return end
+				if rootPart and rootPart:IsA("BasePart") and humanoid and humanoid:IsA("Humanoid") then
+					rootPart.Anchored = true
+					humanoid.WalkSpeed = 0
+					humanoid.JumpPower = 0
+					humanoid.AutoRotate = false
+				end
+			end)
+		end)
 	end
 	Players.PlayerAdded:Connect(bind)
 	for _,player in Players:GetPlayers() do bind(player) end
 	Players.PlayerRemoving:Connect(function(player)
 		remove(player)
+		eliminated[player] = nil
 		scores[player]=nil
 		last[player] = nil
 	end)
@@ -214,7 +294,10 @@ function Match.start()
 		if now-(last[player] or -math.huge)<0.15 then return end
 		last[player] = now
 		if arena then
-			if studio and action=="Finish" and roster[player] then Match.finish() end
+			if studio and action=="Finish" and roster[player] then Match.finish()
+			elseif eliminated[player] and (action=="SpectateNext" or action=="SpectatePrevious") then
+				pickSpectatorTarget(player, if action=="SpectateNext" then 1 else -1)
+			end
 			return
 		end
 		local part = eligible(player)
@@ -242,8 +325,8 @@ function Match.start()
 		if arena then
 			for player,character in roster do
 				local part = live(player)
-				if character~=player.Character or not part or part.Position.Y<0 then
-     home(player)
+				if character~=player.Character or not part or part.Position.Y<fallThreshold then
+						eliminate(player)
     else
      local row=scores[player]
      if row then
@@ -253,6 +336,7 @@ function Match.start()
      end
     end
 			end
+			for spectator in eliminated do pickSpectatorTarget(spectator, 0) end
 			if not next(roster) or now>=endsAt or not arena.Model.Parent then Match.finish() end
 			if arena then return end
 		end
