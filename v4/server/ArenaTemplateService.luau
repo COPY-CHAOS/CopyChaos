@@ -33,6 +33,33 @@ local function localPosition(floor: BasePart, point: Vector3): Vector2
 end
 
 local function makeSegmentedFloor(arena: Model, floor: BasePart, spawns: { SpawnLocation }, hazardRoot: Folder): (() -> ())
+	-- Validate the full fixture structure before touching the source floor. A bad
+	-- template must fail without leaving the Classic Arena invisible or non-solid.
+	local tileFolder = hazardRoot:FindFirstChild("DisappearingTiles")
+	assert(tileFolder and tileFolder:IsA("Folder"), "Hazard set needs a DisappearingTiles folder")
+	local tileItems = tileFolder:GetChildren()
+	assert(#tileItems == 4, "Hazard set needs four disappearing tiles")
+	for _, item in ipairs(tileItems) do
+		assert(item:IsA("BasePart"), "Disappearing tile fixture must be a BasePart")
+	end
+
+	local movingFolder = hazardRoot:FindFirstChild("MovingPlatform01")
+	assert(movingFolder and movingFolder:IsA("Model"), "Hazard set needs a moving platform model")
+	local movingPlatform = movingFolder:FindFirstChild("Platform", true)
+	local waypoints = movingFolder:FindFirstChild("Waypoints")
+	assert(movingPlatform and movingPlatform:IsA("BasePart") and waypoints, "Hazard set needs a moving platform and waypoints")
+	local markerItems = waypoints:GetChildren()
+	local markerCount = 0
+	for _, marker in ipairs(markerItems) do
+		if marker:IsA("BasePart") then markerCount += 1 end
+	end
+	assert(markerCount >= 2, "Moving platform needs at least two waypoint parts")
+
+	local rotorFolder = hazardRoot:FindFirstChild("RotatingObstacle01")
+	assert(rotorFolder and rotorFolder:IsA("Model"), "Hazard set needs a rotating obstacle model")
+	local rotor = rotorFolder:FindFirstChild("Rotor", true)
+	assert(rotor and rotor:IsA("BasePart"), "Hazard set needs a rotating obstacle part")
+
 	local original = {
 		Transparency = floor.Transparency,
 		CanCollide = floor.CanCollide,
@@ -165,10 +192,7 @@ local function makeSegmentedFloor(arena: Model, floor: BasePart, spawns: { Spawn
 		end
 	end
 
-	local tileFolder = hazardRoot:FindFirstChild("DisappearingTiles")
-	assert(tileFolder and tileFolder:IsA("Folder"), "Hazard set needs a DisappearingTiles folder")
 	local tiles = {}
-	local tileItems = tileFolder:GetChildren()
 	table.sort(tileItems, function(a, b) return a.Name < b.Name end)
 	for index, item in ipairs(tileItems) do
 		if item:IsA("BasePart") and tilePositions[index] then
@@ -184,18 +208,11 @@ local function makeSegmentedFloor(arena: Model, floor: BasePart, spawns: { Spawn
 			table.insert(tiles, item)
 		end
 	end
-	assert(#tiles == #tilePositions, "Hazard set needs four disappearing tiles")
-
-	local movingFolder = hazardRoot:FindFirstChild("MovingPlatform01")
-	local movingPlatform = movingFolder and movingFolder:IsA("Model") and movingFolder:FindFirstChild("Platform", true)
-	local waypoints = movingFolder and movingFolder:IsA("Model") and movingFolder:FindFirstChild("Waypoints")
-	assert(movingPlatform and movingPlatform:IsA("BasePart") and waypoints, "Hazard set needs a moving platform and waypoints")
 	movingPlatform.Size = Vector3.new(MOVING_PLATFORM_SIZE, 1.5, MOVING_PLATFORM_SIZE)
 	movingPlatform.Anchored = true
 	movingPlatform.CanCollide = true
 	movingPlatform.CanQuery = true
 	movingPlatform.CanTouch = true
-	local markerItems = waypoints:GetChildren()
 	table.sort(markerItems, function(a, b) return a.Name < b.Name end)
 	for index, marker in ipairs(markerItems) do
 		if marker:IsA("BasePart") then
@@ -208,9 +225,6 @@ local function makeSegmentedFloor(arena: Model, floor: BasePart, spawns: { Spawn
 		movingPlatform.CFrame = platformMarker.CFrame
 	end
 
-	local rotorFolder = hazardRoot:FindFirstChild("RotatingObstacle01")
-	local rotor = rotorFolder and rotorFolder:IsA("Model") and rotorFolder:FindFirstChild("Rotor", true)
-	assert(rotor and rotor:IsA("BasePart"), "Hazard set needs a rotating obstacle")
 	rotor.Size = ROTOR_SIZE
 	rotor.CFrame = floor.CFrame * CFrame.new(rotorSlot.X, top + 1.1, rotorSlot.Y)
 	rotor.Anchored = true
