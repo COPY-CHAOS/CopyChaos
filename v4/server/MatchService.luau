@@ -16,6 +16,7 @@ local roster: {[Player]: Model} = {}
 local eliminated: {[Player]: boolean} = {}
 local arena: any = nil
 local endsAt = 0
+local fallThreshold = -math.huge
 local serial = 0
 local Coins=require(script.Parent.Coins)
 local results=Instance.new("RemoteEvent")
@@ -161,6 +162,7 @@ function Match.finish()
 	local session = arena
 	if not session then return end
 	arena = nil
+	fallThreshold = -math.huge
 	for char in flying do land(char) end
 	for player in roster do safely(function() home(player) end) end
 	for player in eliminated do safely(function() home(player) end) end
@@ -189,10 +191,15 @@ local function launch(id: string, participants: {Player})
 	filter.FilterDescendantsInstances = {arena.Model}
 	filter.RespectCanCollide = true
 	local foundation = arena.Model:FindFirstChild("Platform") or arena.Model:FindFirstChild("RingCore") or arena.Model:FindFirstChild("CentralPlatform")
-	assert(foundation and foundation:IsA("BasePart") and foundation.Anchored and foundation.CanCollide,"Missing arena floor")
+	local floorSegments = arena.Model:FindFirstChild("HazardFloorSegments")
+	local segmentedFloor = floorSegments and floorSegments:IsA("Folder") and #floorSegments:GetChildren() > 0
+	assert(foundation and foundation:IsA("BasePart") and foundation.Anchored
+		and (foundation.CanCollide or segmentedFloor), "Missing arena floor")
+	local floorThickness = if foundation.Name == "RingCore" then foundation.Size.X else foundation.Size.Y
+	fallThreshold = foundation.Position.Y - floorThickness * 0.5 - 18
 	local floorOnly = RaycastParams.new()
 	floorOnly.FilterType = Enum.RaycastFilterType.Include
-	floorOnly.FilterDescendantsInstances = {foundation}
+	floorOnly.FilterDescendantsInstances = {if segmentedFloor then floorSegments else foundation}
 	for i,player in participants do
 		local pad = pads[i]
 		assert(live(player) and pad.Anchored and pad.Enabled and pad.Neutral,"Invalid participant or spawn")
@@ -318,7 +325,7 @@ function Match.start()
 		if arena then
 			for player,character in roster do
 				local part = live(player)
-				if character~=player.Character or not part or part.Position.Y<0 then
+				if character~=player.Character or not part or part.Position.Y<fallThreshold then
 						eliminate(player)
     else
      local row=scores[player]
