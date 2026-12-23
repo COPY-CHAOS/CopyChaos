@@ -6,7 +6,7 @@ export type MovementMode = "Walk" | "Run"
 -- CopyAction client -> server:
 --   requestId: positive integer, monotonic per client session
 --   action: "Copy", "CopyMe", "Disconnect", or "Sync" (requests current state without changing links)
---   targetUserId: real player ID or server-registered Studio practice key below -2147483647
+--   targetUserId: real player ID or server-registered practice Noob key below -2147483647
 export type CopyActionRequest = {
 	requestId: number,
 	action: Action,
@@ -14,6 +14,7 @@ export type CopyActionRequest = {
 }
 
 -- CopyState server -> client. Updates with no requestId are unsolicited state changes.
+-- An unsolicited reason explains why the server ended the recipient's own link.
 -- followerCount is the number of followers currently copying the recipient.
 export type CopyStateMessage = {
 	requestId: number?,

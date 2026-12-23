@@ -1,3 +1,35 @@
+# Copy the Move handover
+
+Updated 2026-12-23. Start here for V4. The original prototype handover is kept below.
+
+## Current state
+
+- Branch: `feature/v4-playable-beta`, based on PR 2's branch `codex/v4-hazards-spectator-chains`. PR 2 should merge first.
+- Playable file: `CopyTheMove_V4_Studio.rbxl`, built from `v4.project.json`.
+- What works and what was tested: [DEVELOPMENT.md](DEVELOPMENT.md#v4-playable-beta--2026-12-23). Rules and module map: [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md#v4-playable-beta-current).
+- `AGENTS.md` still describes the prototype-only scope. The owner approved the V4 scope on 2026-12-23; its security, Luau, git and testing rules still apply.
+
+## Open and play
+
+1. Open `CopyTheMove_V4_Studio.rbxl` in Roblox Studio and press **Play**. Choose PRACTICE for the guided introduction, or SKIP and then PLAY for a solo round with the Noob.
+2. For a real round, open the **Test** tab, choose **Server & Clients** with 2 or more players, start it, and tap PLAY in each client window.
+3. **End test** (Studio only) finishes a round early.
+
+## Continue development
+
+1. `rokit install` in the repository folder installs the pinned Rojo, Lune and luau-lsp.
+2. Edit files under `v4/`. Rebuild with `rojo build v4.project.json --output CopyTheMove_V4_Studio.rbxl`, or run `rojo serve v4.project.json` and connect the Rojo plugin.
+3. Run the tests listed in the README before pushing. `tests/studio/specs/` holds one file per scenario. Timers are shortened only in the opened test copy.
+4. `lune run tests/studio/run lookarena` (or `lookneon`, `looksky`) holds a map on screen for about a minute so you can look at it.
+
+## Recommended next work
+
+1. Playtest with 4 to 8 people and tune `MatchConfig.Floor`.
+2. Publish to a **private** test experience with a 12-player limit. Check saving across rejoins, and play on a phone.
+3. Repeat the copy checks with Studio's network simulation at about 100 to 200 ms and 2 to 5% loss.
+
+---
+
 # COPY CHAOS teammate handover
 
 Updated 2026-12-11. This document distinguishes source implementation from behavior verified in Roblox Studio. Read `AGENTS.md` for working rules, `README.md` for the overview, and `DEVELOPMENT.md` for verification evidence.

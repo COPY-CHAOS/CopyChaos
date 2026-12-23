@@ -15,7 +15,8 @@ local saved={}
 local function screen(s)
  if not s:IsA("ScreenGui") or s==restore or s.Name=="TouchGui" or s.Name=="Freecam" then return end
  if s.Name=="CopyChaosHUD" then
-  s.Enabled=not restore.Enabled and not me:GetAttribute("InCopyChaosLobby") and not me:GetAttribute("MenuOpen")
+  s.Enabled=not restore.Enabled and not me:GetAttribute("InCopyChaosLobby")
+   and not me:GetAttribute("Eliminated") and not me:GetAttribute("MenuOpen")
  elseif restore.Enabled then
   if saved[s]==nil then saved[s]=s.Enabled end
   s.Enabled=false
@@ -50,7 +51,7 @@ end
 workspace.DescendantAdded:Connect(suppress)
 gui.ChildAdded:Connect(screen)
 me:GetAttributeChangedSignal("HideUI"):Connect(update)
-for _,k in {"InCopyChaosLobby","MenuOpen"} do
+for _,k in {"InCopyChaosLobby","MenuOpen","Eliminated"} do
  me:GetAttributeChangedSignal(k):Connect(function()
   local s=gui:FindFirstChild("CopyChaosHUD")
   if s then screen(s) end

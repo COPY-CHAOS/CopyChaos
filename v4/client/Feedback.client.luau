@@ -3,7 +3,7 @@ local player = game:GetService("Players").LocalPlayer
 local gui = player:WaitForChild("PlayerGui")
 local root = game:GetService("ReplicatedStorage"):WaitForChild("CopyChaos")
 local match = root:WaitForChild("MatchAction") :: RemoteEvent
-local config = require(root.Shared.MatchConfig)
+
 local tween = game:GetService("TweenService")
 local debris = game:GetService("Debris")
 local audio = game:GetService("SoundService")
@@ -67,7 +67,7 @@ local function attach(button: Instance)
 	button.MouseButton1Up:Connect(function() resize(1) end)
 	button.Activated:Connect(function()
 		resize(1)
-		note(if button.Name=="Disconnect" then 0.65 elseif button.Name=="Copy" then 1.5 else 1.1)
+		note(1.1)
 	end)
 end
 gui.DescendantAdded:Connect(attach)
@@ -103,7 +103,7 @@ banner.Text = ""
 banner.Parent = overlay
 local function show(text: string)
 	banner.Text = text
- banner.TextColor3=if text=="GO!" then Color3.fromRGB(69,255,138) else Color3.fromRGB(255,215,64)
+ banner.TextColor3=if text=="GO!" then Color3.fromRGB(69,255,138) elseif text=="OUT!" then Color3.fromRGB(255,92,84) else Color3.fromRGB(255,215,64)
  outline.Transparency=0
  scale.Scale=if reduced() then 1 else .48
  tween:Create(scale,TweenInfo.new(.29,Enum.EasingStyle.Back),{Scale=1}):Play()
@@ -134,8 +134,11 @@ local function burst(color: Color3)
 end
 match:GetAttributeChangedSignal("Seconds"):Connect(function()
 	local n = match:GetAttribute("Seconds")
-	if player:GetAttribute("Queued") and n and n>0 and n<=3 then
+	if not n or n<=0 or n>3 then return end
+	if match:GetAttribute("Phase")=="Prepare" and player:GetAttribute("MatchId") and not player:GetAttribute("Practicing") then
 		show(tostring(n))
+		note(1.5-n*0.2)
+	elseif player:GetAttribute("Queued") then
 		note(1.5-n*0.2)
 		if n==1 and not reduced() then
 			tween:Create(wash,TweenInfo.new(0.85),{BackgroundTransparency=0.45}):Play()
@@ -159,30 +162,41 @@ player:GetAttributeChangedSignal("Coins"):Connect(function()
 		task.delay(0.13,function() note(1.7) end)
 	end
 end)
-local warnings: {RBXScriptConnection} = {}
-player:GetAttributeChangedSignal("MatchId"):Connect(function()
-	for _,connection in warnings do connection:Disconnect() end
-	table.clear(warnings)
-	local serial = player:GetAttribute("MatchId")
-	if not serial then return end
-	task.delay(0.15,function()
-		if player:GetAttribute("MatchId")~=serial then return end
-		local id = match:GetAttribute("Map")
-		show("GO!")
-		burst(Color3.fromRGB(56,242,255))
-		note(1.75)
-		local map = id and workspace:FindFirstChild(id)
-		local tiles = map and map:FindFirstChild("DisappearingTiles",true)
-		if not tiles then return end
-		for _,tile in tiles:GetChildren() do
-			if tile:IsA("BasePart") then
-				table.insert(warnings,tile:GetPropertyChangedSignal("Color"):Connect(function()
-					local char = player.Character
-					if char and tile.Color.R>0.95 and (char:GetPivot().Position-tile.Position).Magnitude<22 then note(0.55) end
-				end))
-			end
-		end
-	end)
+local function playing(): boolean
+	return player:GetAttribute("MatchId")~=nil and player:GetAttribute("Eliminated")~=true
+end
+match:GetAttributeChangedSignal("Phase"):Connect(function()
+	if match:GetAttribute("Phase")~="Active" or not playing() or player:GetAttribute("Practicing") then return end
+	show("GO!")
+	burst(Color3.fromRGB(56,242,255))
+	note(1.75)
+end)
+-- A soft cue for every new wave, a sharp one when it is your own floor.
+match:GetAttributeChangedSignal("Wave"):Connect(function()
+	if match:GetAttribute("Wave") and playing() and not player:GetAttribute("Practicing") then note(0.55) end
+end)
+player:GetAttributeChangedSignal("InDanger"):Connect(function()
+	if not player:GetAttribute("InDanger") then return end
+	note(2)
+	task.delay(0.12,function() note(2) end)
+end)
+player:GetAttributeChangedSignal("Copying"):Connect(function()
+	if player:GetAttribute("Copying") then
+		note(1.5)
+		burst(Color3.fromRGB(122,242,229))
+	else note(0.65) end
+end)
+player:GetAttributeChangedSignal("PracticeStep"):Connect(function()
+	if (player:GetAttribute("PracticeStep") or 1)>1 then
+		note(1.3)
+		task.delay(0.13,function() note(1.7) end)
+	end
+end)
+player:GetAttributeChangedSignal("Eliminated"):Connect(function()
+	if not player:GetAttribute("Eliminated") then return end
+	show("OUT!")
+	note(0.8)
+	task.delay(0.16,function() note(0.5) end)
 end)
 local function chord(tones: {number})
  for i,pitch in tones do task.delay((i-1)*.115,function() note(pitch) end) end

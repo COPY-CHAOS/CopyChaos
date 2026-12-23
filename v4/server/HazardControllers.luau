@@ -1,74 +1,95 @@
 --!strict
--- Independent server-side hazard controllers. These are not started by Bootstrap.
-local TweenService = game:GetService("TweenService")
+-- Server-side controllers for the authored hazard fixtures. ArenaTemplateService starts them with a
+-- round and destroys them with it.
 local RunService = game:GetService("RunService")
-local Workspace = game:GetService("Workspace")
 
 local HazardControllers = {}
+
+export type Controller = {
+	start: () -> (),
+	stop: () -> (),
+	destroy: () -> (),
+	-- Removes the hazard from play once the floor around it has collapsed for good.
+	retire: () -> (),
+}
 
 export type TileOptions = {
 	warningSeconds: number?,
 	disappearedSeconds: number?,
+	restSeconds: number?,
 	warningColor: Color3?,
 }
 
 export type MovingOptions = {
 	waypoints: { CFrame },
-	travelSeconds: number?,
+	speed: number?,
 }
 
-function HazardControllers.createDisappearingTiles(tiles: { BasePart }, options: TileOptions?)
-	local settings = options or {}
-	local warningSeconds = settings.warningSeconds or 1.2
+local function hide(part: BasePart)
+	part.Transparency = 1
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+end
+
+function HazardControllers.createDisappearingTiles(tiles: { BasePart }, options: TileOptions?): Controller
+	local settings: TileOptions = options or {}
+	local warningSeconds = settings.warningSeconds or 1.6
 	local disappearedSeconds = settings.disappearedSeconds or 2.5
-	local warningColor = settings.warningColor or Color3.fromRGB(255, 136, 45)
-	local originals = {}
+	local restSeconds = settings.restSeconds or 1
+	local warningColor = settings.warningColor or Color3.fromRGB(255, 78, 0)
+	local originals: { [BasePart]: { color: Color3, transparency: number, canCollide: boolean } } = {}
 	for _, tile in tiles do
 		originals[tile] = { color = tile.Color, transparency = tile.Transparency, canCollide = tile.CanCollide }
 	end
 	local generation = 0
 	local running = false
-	local controller = {}
-	function controller.reset()
-		running = false
-		generation += 1
-		for tile, state in originals do
-			if tile.Parent then
-				tile.Color = state.color
-				tile.Transparency = state.transparency
-				tile.CanCollide = state.canCollide
-			end
-		end
+	local function restore(tile: BasePart)
+		local state = originals[tile]
+		if not state or not tile.Parent then return end
+		tile.Color = state.color
+		tile.Transparency = state.transparency
+		tile.CanCollide = state.canCollide
+		tile.CanQuery = state.canCollide
+		tile:SetAttribute("Falling", nil)
 	end
+
+	local controller = {}
 	function controller.start()
-		if running then return end
+		if running or #tiles == 0 then return end
 		running = true
 		generation += 1
 		local token = generation
+		-- Any stop or restart changes the token, so an old loop can never touch a later round.
+		local function current(): boolean
+			return running and generation == token
+		end
 		task.spawn(function()
-			while running and generation == token do
+			while current() do
 				for _, tile in tiles do
-					if not running or generation ~= token then break end
-					if tile.Parent then
-						local color, transparency = tile.Color, tile.Transparency
-						tile.Color = warningColor
-						task.wait(warningSeconds)
-						if not running or generation ~= token then break end
-						tile.CanCollide = false
-						tile.Transparency = 1
-						task.wait(disappearedSeconds)
-						if not running or generation ~= token then break end
-						tile.Transparency = transparency
-						tile.Color = color
-						tile.CanCollide = originals[tile].canCollide
-					end
+					task.wait(restSeconds)
+					if not current() then return end
+					tile.Color = warningColor
+					tile:SetAttribute("Falling", true)
+					task.wait(warningSeconds)
+					if not current() then return end
+					tile:SetAttribute("Falling", nil)
+					hide(tile)
+					task.wait(disappearedSeconds)
+					if not current() then return end
+					restore(tile)
 				end
 			end
 		end)
 	end
 	function controller.stop()
 		running = false
-		controller.reset()
+		generation += 1
+		for _, tile in tiles do restore(tile) end
+	end
+	function controller.retire()
+		controller.stop()
+		for _, tile in tiles do hide(tile) end
 	end
 	function controller.destroy()
 		controller.stop()
@@ -77,179 +98,113 @@ function HazardControllers.createDisappearingTiles(tiles: { BasePart }, options:
 	return controller
 end
 
-function HazardControllers.createMovingPlatform(platform: BasePart, options: MovingOptions)
+-- A servo rail like the lobby's Cloud Run pads: riders are carried by friction on whichever machine
+-- simulates them, so the server never has to teleport a player who is standing on it.
+function HazardControllers.createMovingPlatform(platform: BasePart, options: MovingOptions): Controller
 	assert(#options.waypoints >= 2, "Moving platform needs at least two waypoints")
-	local startCFrame = platform.CFrame
-	local seconds = options.travelSeconds or 2
-	local currentTween: Tween? = nil
+	local from = options.waypoints[1].Position
+	local to = options.waypoints[#options.waypoints].Position
+	local travel = (to - from).Magnitude
+	assert(travel > 0.1, "Moving platform waypoints must be apart")
+	local middle = (from + to) / 2
+	local axis = CFrame.fromMatrix(middle, (to - from).Unit, Vector3.yAxis)
+	local speed = options.speed or 4
+
+	local base = Instance.new("Part")
+	base.Name = "Rail"
+	base.Anchored = true
+	base.CanCollide = false
+	base.CanQuery = false
+	base.CanTouch = false
+	base.Transparency = 1
+	base.Size = Vector3.one
+	base.CFrame = axis
+	base.Parent = platform.Parent
+
+	platform.CFrame = options.waypoints[1].Rotation + middle
+	platform.CustomPhysicalProperties = PhysicalProperties.new(2, 1, 0, 100, 1)
+	local guide = Instance.new("Attachment")
+	guide.Parent = base
+	local rider = Instance.new("Attachment")
+	rider.CFrame = platform.CFrame:ToObjectSpace(axis)
+	rider.Parent = platform
+	local rail = Instance.new("PrismaticConstraint")
+	rail.Attachment0 = guide
+	rail.Attachment1 = rider
+	rail.ActuatorType = Enum.ActuatorType.Servo
+	rail.ServoMaxForce = 10_000_000
+	rail.Speed = speed
+	rail.LimitsEnabled = true
+	rail.LowerLimit = -travel / 2
+	rail.UpperLimit = travel / 2
+	rail.TargetPosition = 0
+	rail.Parent = base
+
+	local generation = 0
 	local running = false
-	local destroyed = false
-	local overlapParams = OverlapParams.new()
-	overlapParams.FilterType = Enum.RaycastFilterType.Exclude
-	overlapParams.FilterDescendantsInstances = { platform }
-
-	local function carryStandingCharacters(previousCFrame: CFrame, delta: CFrame)
-		local platformSize = platform.Size
-		local queryCFrame = previousCFrame * CFrame.new(0, platformSize.Y * 0.5 + 2.5, 0)
-		local querySize = Vector3.new(platformSize.X + 0.5, 5, platformSize.Z + 0.5)
-		local nearbyParts = Workspace:GetPartBoundsInBox(queryCFrame, querySize, overlapParams)
-		local seenCharacters = {}
-
-		for _, part in ipairs(nearbyParts) do
-			local character = part:FindFirstAncestorOfClass("Model")
-			if character and not seenCharacters[character] then
-				local humanoid = character:FindFirstChildOfClass("Humanoid")
-				local root = character:FindFirstChild("HumanoidRootPart")
-				if humanoid and root and root:IsA("BasePart") and humanoid.Health > 0 then
-					local localPosition = previousCFrame:PointToObjectSpace(root.Position)
-					local onTop = math.abs(localPosition.X) <= platformSize.X * 0.5 + 1.25
-						and math.abs(localPosition.Z) <= platformSize.Z * 0.5 + 1.25
-						and localPosition.Y >= platformSize.Y * 0.5 + 0.15
-						and localPosition.Y <= platformSize.Y * 0.5 + 5
-					if onTop and humanoid.FloorMaterial ~= Enum.Material.Air then
-						seenCharacters[character] = true
-						character:PivotTo(delta * character:GetPivot())
-					end
-				end
-			end
-		end
-	end
-
 	local controller = {}
 	function controller.start()
-		if running or destroyed then return end
+		if running or not platform:IsDescendantOf(workspace) then return end
 		running = true
+		generation += 1
+		local token = generation
+		platform.Anchored = false
+		platform:SetNetworkOwner(nil)
 		task.spawn(function()
-			local index = 1
-			while running and not destroyed and platform.Parent do
-				local tween = TweenService:Create(platform, TweenInfo.new(seconds, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { CFrame = options.waypoints[index] })
-				currentTween = tween
-				local previousCFrame = platform.CFrame
-				local carryConnection = RunService.Heartbeat:Connect(function()
-					local nextCFrame = platform.CFrame
-					local delta = nextCFrame * previousCFrame:Inverse()
-					if delta ~= CFrame.identity then
-						carryStandingCharacters(previousCFrame, delta)
-					end
-					previousCFrame = nextCFrame
-				end)
-				tween:Play()
-				tween.Completed:Wait()
-				carryConnection:Disconnect()
-				if currentTween == tween then currentTween = nil end
-				index = index % #options.waypoints + 1
+			local target = travel / 2
+			while running and generation == token and rail.Parent do
+				rail.TargetPosition = target
+				target = -target
+				task.wait(travel / speed + 0.6)
 			end
 		end)
 	end
 	function controller.stop()
 		running = false
-		if currentTween then
-			currentTween:Cancel()
-			currentTween = nil
-		end
+		generation += 1
+		if platform.Parent then platform.Anchored = true end
 	end
-	function controller.reset()
+	function controller.retire()
 		controller.stop()
-		platform.CFrame = startCFrame
+		hide(platform)
 	end
 	function controller.destroy()
 		controller.stop()
-		destroyed = true
+		base:Destroy()
 	end
 	return controller
 end
 
-function HazardControllers.createRotatingObstacle(part: BasePart, degreesPerSecond: number?)
+function HazardControllers.createRotatingObstacle(part: BasePart, degreesPerSecond: number?): Controller
 	local startCFrame = part.CFrame
-	local seconds = 2
-	local tween: Tween? = nil
-	local running = false
+	local speed = math.rad(degreesPerSecond or 45)
+	local connection: RBXScriptConnection? = nil
+	local angle = 0
 	local controller = {}
 	function controller.start()
-		if running then return end
-		running = true
-		local speed = math.abs(degreesPerSecond or 45)
-		seconds = 360 / math.max(speed, 1)
-		task.spawn(function()
-			while running and part.Parent do
-				local target = part.CFrame * CFrame.Angles(0, math.rad(180), 0)
-				tween = TweenService:Create(part, TweenInfo.new(seconds / 2, Enum.EasingStyle.Linear), { CFrame = target })
-				tween:Play()
-				tween.Completed:Wait()
-			end
+		if connection then return end
+		-- An anchored part's velocity still pushes whoever it touches, which plain CFrame steps do not.
+		part.AssemblyAngularVelocity = startCFrame.UpVector * speed
+		connection = RunService.Heartbeat:Connect(function(deltaTime)
+			angle = (angle + speed * deltaTime) % (2 * math.pi)
+			part.CFrame = startCFrame * CFrame.Angles(0, angle, 0)
 		end)
 	end
 	function controller.stop()
-		running = false
-		if tween then tween:Cancel(); tween = nil end
+		if connection then
+			connection:Disconnect()
+			connection = nil
+		end
+		part.AssemblyAngularVelocity = Vector3.zero
 	end
-	function controller.reset()
+	function controller.retire()
 		controller.stop()
-		part.CFrame = startCFrame
+		hide(part)
 	end
 	function controller.destroy()
 		controller.stop()
 	end
 	return controller
-end
-
--- Explicit round-service entry point for authored template fixtures. This is
--- deliberately not called by Bootstrap and fails closed for maps without a
--- dedicated Hazards folder (including the original Arena).
-function HazardControllers.startForArena(arena: Model)
-	local hazardRoot = arena:FindFirstChild("Hazards")
-	assert(hazardRoot and hazardRoot:IsA("Folder"), "Arena template must contain a Hazards folder")
-	local controllers = {}
-
-	for _, fixture in ipairs(hazardRoot:GetChildren()) do
-		if fixture.Name == "DisappearingTiles" and fixture:IsA("Folder") then
-			local tiles = {}
-			for _, tile in ipairs(fixture:GetChildren()) do
-				if tile:IsA("BasePart") then table.insert(tiles, tile) end
-			end
-			if #tiles > 0 then
-				local controller = HazardControllers.createDisappearingTiles(tiles)
-				controller.start()
-				table.insert(controllers, controller)
-			end
-		elseif fixture.Name:match("^MovingPlatform") and fixture:IsA("Model") then
-			local platform = fixture:FindFirstChild("Platform", true)
-			local waypointFolder = fixture:FindFirstChild("Waypoints")
-			if platform and platform:IsA("BasePart") and waypointFolder then
-				local markers = waypointFolder:GetChildren()
-				table.sort(markers, function(a, b) return a.Name < b.Name end)
-				local waypoints = {}
-				for _, marker in ipairs(markers) do
-					if marker:IsA("BasePart") then table.insert(waypoints, marker.CFrame) end
-				end
-				if #waypoints >= 2 then
-					local controller = HazardControllers.createMovingPlatform(platform, { waypoints = waypoints })
-					controller.start()
-					table.insert(controllers, controller)
-				end
-			end
-		elseif fixture.Name:match("^RotatingObstacle") and fixture:IsA("Model") then
-			local rotor = fixture:FindFirstChild("Rotor", true)
-			if rotor and rotor:IsA("BasePart") then
-				local controller = HazardControllers.createRotatingObstacle(rotor)
-				controller.start()
-				table.insert(controllers, controller)
-			end
-		end
-	end
-
-	local attachment = {}
-	function attachment.stop()
-		for _, controller in ipairs(controllers) do controller.stop() end
-	end
-	function attachment.reset()
-		for _, controller in ipairs(controllers) do controller.reset() end
-	end
-	function attachment.destroy()
-		for _, controller in ipairs(controllers) do controller.destroy() end
-		table.clear(controllers)
-	end
-	return attachment
 end
 
 return HazardControllers

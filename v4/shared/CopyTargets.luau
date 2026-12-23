@@ -7,6 +7,7 @@ function Targets.id(target: Target): number
 	return target:GetAttribute("PracticeId")
 end
 function Targets.sameMatch(player: Player, other: Target): boolean
+	if player:GetAttribute("Eliminated") == true or other:GetAttribute("Eliminated") == true then return false end
 	local match = player:GetAttribute("MatchId")
 	if match then return other:GetAttribute("MatchId") == match end
 	-- Legacy ArenaService only, with no lobby membership attributes.

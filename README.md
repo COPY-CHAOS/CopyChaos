@@ -75,6 +75,42 @@ See [DEVELOPMENT.md](DEVELOPMENT.md) for verification results and current blocke
 
 For teammate setup, current branch state, and the next assignment, see [HANDOVER.md](HANDOVER.md) and [AGENTS.md](AGENTS.md).
 
-## Copy the Move V4
+## Copy the Move V4 (playable beta)
 
-Build the playable update with `rojo build v4.project.json --output build/CopyTheMove_V4.rbxl`. Open it in Studio and use Play to start the harbor, then use the side Play button or the queue pad. One player can practice with the Noob in Studio. Production requires at least two players. The legacy default project remains available for older branches.
+V4 is the current game. Build it, open it in Studio and press Play:
+
+```powershell
+rojo build v4.project.json --output CopyTheMove_V4_Studio.rbxl
+```
+
+Everything above this section describes the original prototype in `src/`, kept for older branches.
+
+### How a round works
+
+1. **Queue.** Tap PLAY or stand on the launch pad. Two players start a 30 second map vote (one is enough in Studio).
+2. **Get ready.** Six seconds on your pad. Nobody can go out yet.
+3. **Survive.** Orange floor is about to drop. From 40% of the round the outer rings turn red and never come back. Decks, bridges, crates and the moving platform are safe for 8 seconds only.
+4. **Copy.** Pick a player within 30 studs and tap Copy to mirror their steps, running and jumps from your own spot. Disconnect at any time.
+5. **Finish.** The last player standing wins. If time runs out, everybody left shares first place. Players who are out can watch the survivors or return to the lobby.
+
+### Scoring and rewards
+
+| | Points | Coins |
+| --- | --- | --- |
+| Surviving | 1 per second | 10 for lasting at least 10 seconds |
+| 1st / 2nd / 3rd | 60 / 30 / 15 | 25 / 12 / 6, in rounds of at least 20 seconds |
+| Moving while copying a player (Copy Challenge only) | 1 per second, up to 40 | 1 per 4 points |
+
+Three points make one XP. Placement pays only if somebody finished below you. Copying itself never earns anything.
+
+Rounds rotate through Standard Survival, Copy Challenge (slower hazards), Standard Survival and Hazard Rush (faster hazards, 2 minutes). The vote screen shows which is next.
+
+### Tests
+
+```powershell
+rokit install
+lune run tests/unit/run
+lune run tests/studio/run lifecycle solo copy chain shrink arena neon sky
+```
+
+The first is instant. The second opens real Roblox Studio sessions with one, two or four clients, one after another, and takes about ten minutes. Leave Studio alone while it runs. See [DEVELOPMENT.md](DEVELOPMENT.md#v4-playable-beta--2026-12-23) for results and [HANDOVER.md](HANDOVER.md) to continue development.

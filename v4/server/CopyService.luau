@@ -35,12 +35,14 @@ type PlayerState = {
 	lastRequestId: number,
 	lastSyncAt: number,
 	lastDisconnectAckAt: number,
+	lastRejectAt: number,
 	windowStartedAt: number,
 	samplesInWindow: number,
 	connections: { RBXScriptConnection },
 	characterDeathConnection: RBXScriptConnection?,
 	lastAppliedJumpId: number,
 	resolvedLeaderUserId: number?,
+	linkedAt: number,
 }
 
 local CopyService = {}
@@ -72,30 +74,38 @@ local function targetId(state: PlayerState): number?
 end
 
 type Playback = {lastAppliedJumpId: number, resolvedLeaderUserId: number?}
--- Practice has one server-owned Noob per solo match.
-local noob: Model? = nil
-local owner: Player? = nil
-local playback: Playback = {lastAppliedJumpId = 0, resolvedLeaderUserId = nil}
+-- "Copy Me": practice Noobs that currently follow a player. Each Noob belongs to one match or
+-- practice session, so a player can lead at most one.
+type Lead = {model: Model, playback: Playback}
+local leads: {[Player]: Lead} = {}
 
-local function releaseNoob(target: Target)
-	if target ~= owner and target ~= noob then return end
-	if noob then
-		local _, human = getLiveCharacter(noob)
-		if human then
-			human:Move(Vector3.zero, false)
-			human.WalkSpeed = CopyConfig.WalkSpeed
-		end
+local function leaderOf(model: Model): Player?
+	for player, lead in leads do
+		if lead.model == model then return player end
 	end
-	noob, owner = nil, nil
-	playback.resolvedLeaderUserId = nil
+	return nil
+end
+
+-- Accepts either side of the link. Returns the player who was leading, if any.
+local function releaseNoob(target: Target): Player?
+	local player: Player? = if target:IsA("Player") then target else leaderOf(target)
+	local lead = if player then leads[player] else nil
+	if not player or not lead then return nil end
+	leads[player] = nil
+	local _, human = getLiveCharacter(lead.model)
+	if human then
+		human:Move(Vector3.zero, false)
+		human.WalkSpeed = CopyConfig.WalkSpeed
+	end
+	return player
 end
 
 function CopyService.isFollowing(model: Model): boolean
-	return model == noob
+	return leaderOf(model) ~= nil
 end
 
 local function followerCount(player: Player): number
-	local count = if owner == player then 1 else 0
+	local count = if leads[player] then 1 else 0
 	for _, state in states do
 		if state.target == player then count += 1 end
 	end
@@ -111,13 +121,14 @@ local function sendState(player: Player, requestId: number?, accepted: boolean?,
 		reason = reason,
 		targetUserId = targetId(state),
 		followerCount = followerCount(player),
-		noobFollowing = owner == player,
+		noobFollowing = leads[player] ~= nil,
 		characterGeneration = state.generation,
 	})
 end
 
-local function sendUnsolicited(player: Player)
-	sendState(player, nil, nil, nil)
+-- A reason is only given when the server ended the player's own link.
+local function sendUnsolicited(player: Player, reason: string?)
+	sendState(player, nil, nil, reason)
 end
 
 local function destroyBeam(follower: Player)
@@ -164,10 +175,12 @@ local function createBeam(follower: Player, target: Target)
 	beam.Parent = beamsFolder
 end
 
-local function setAutomaticOwnership(player: Player)
+-- Name the owner explicitly. Automatic ownership can pick whichever player stands nearest, which
+-- would leave a disconnecting follower without control of their own character.
+local function returnOwnership(player: Player)
 	local _, _, root = getLiveCharacter(player)
-	if root then
-		pcall(function() root:SetNetworkOwnershipAuto() end)
+	if root and not root.Anchored then
+		pcall(function() root:SetNetworkOwner(player) end)
 	end
 end
 
@@ -192,7 +205,7 @@ local function clearEdge(follower: Player): Target?
 		humanoid:Move(Vector3.zero, false)
 		humanoid.WalkSpeed = CopyConfig.WalkSpeed
 	end
-	setAutomaticOwnership(follower)
+	returnOwnership(follower)
 	return oldTarget
 end
 
@@ -222,11 +235,12 @@ local function setTarget(follower: Player, candidate: Target?): Target?
 	state.sample = nil
 	state.resolvedLeaderUserId = nil
 	state.lastAppliedJumpId = state.jumpId
+	state.linkedAt = os.clock()
 	if candidate then
 		setServerOwnership(follower)
 		createBeam(follower, candidate)
 	else
-		setAutomaticOwnership(follower)
+		returnOwnership(follower)
 	end
 	return oldTarget
 end
@@ -243,10 +257,13 @@ local function validateCopyRequest(follower: Player, targetUserId: any): (Target
 				break
 			end
 		end
-	elseif RunService:IsStudio() and typeof(targetUserId) == "number" and isFinite(targetUserId) then
+	elseif typeof(targetUserId) == "number" and isFinite(targetUserId) then
+		-- sameMatch below limits a Noob to the players in its own session.
 		candidate = practice[targetUserId]
 	end
-	if not candidate or candidate == follower or not Targets.sameMatch(follower,candidate) then
+	if follower:GetAttribute("Eliminated") == true or not candidate or candidate == follower
+		or candidate:IsA("Player") and candidate:GetAttribute("Eliminated") == true
+		or not Targets.sameMatch(follower,candidate) then
 		return nil, "Invalid target."
 	end
 	local _, _, followerRoot = getLiveCharacter(follower)
@@ -259,18 +276,26 @@ local function validateCopyRequest(follower: Player, targetUserId: any): (Target
 	return candidate, nil
 end
 
+-- Malformed requests never come from the real client, so answering a few of them is enough.
+local function rejectMalformed(player: Player, state: PlayerState, requestId: number, reason: string)
+	local now = os.clock()
+	if now - state.lastRejectAt < 0.25 then return end
+	state.lastRejectAt = now
+	sendState(player, requestId, false, reason)
+end
+
 local function onAction(player: Player, requestId: any, action: any, requestedTargetUserId: any)
 	local state = states[player]
 	if not state then return end
 	if not isPositiveInteger(requestId) or requestId <= state.lastRequestId then return end
 	state.lastRequestId = requestId
 	if action ~= "CopyMe" and action ~= "Copy" and action ~= "Disconnect" and action ~= "Sync" then
-		sendState(player, requestId, false, "Invalid action.")
+		rejectMalformed(player, state, requestId, "Invalid action.")
 		return
 	end
 	if action == "Sync" then
 		if requestedTargetUserId ~= nil then
-			sendState(player, requestId, false, "Invalid sync request.")
+			rejectMalformed(player, state, requestId, "Invalid sync request.")
 			return
 		end
 		local now = os.clock()
@@ -281,10 +306,10 @@ local function onAction(player: Player, requestId: any, action: any, requestedTa
 	end
 	if action == "Disconnect" then
 		if requestedTargetUserId ~= nil then
-			sendState(player, requestId, false, "Invalid disconnect request.")
+			rejectMalformed(player, state, requestId, "Invalid disconnect request.")
 			return
 		end
-		local hadTarget = state.target ~= nil or owner == player
+		local hadTarget = state.target ~= nil or leads[player] ~= nil
 		releaseNoob(player)
 		local oldTarget = clearEdge(player)
 		local now = os.clock()
@@ -309,9 +334,12 @@ local function onAction(player: Player, requestId: any, action: any, requestedTa
 		sendState(player, requestId, false, reason)
 		return
 	end
-	if noob and (candidate == noob or action == "CopyMe") and owner ~= player then
-		sendState(player, requestId, false, "Noob is busy.")
-		return
+	if candidate:IsA("Model") then
+		local leader = leaderOf(candidate)
+		if leader and leader ~= player then
+			sendState(player, requestId, false, "Noob is busy.")
+			return
+		end
 	end
 	if action == "CopyMe" then
 		if not candidate:IsA("Model") or not candidate:GetAttribute("ClassicNoob") or not sources[candidate] then
@@ -327,9 +355,7 @@ local function onAction(player: Player, requestId: any, action: any, requestedTa
 		-- Reverse atomically. A player leading the Noob never has an outgoing link.
 		local previous = clearEdge(player)
 		sources[candidate].sample = nil
-		noob, owner = candidate, player
-		playback.resolvedLeaderUserId = player.UserId
-		playback.lastAppliedJumpId = state.jumpId
+		leads[player] = {model = candidate, playback = {resolvedLeaderUserId = player.UserId, lastAppliedJumpId = state.jumpId}}
 		sendCount(previous)
 		sendState(player, requestId, true, nil)
 		return
@@ -354,13 +380,17 @@ end
 local function onMovement(player: Player, generation: any, sequence: any, direction: any, mode: any, jumpId: any, jumpEventId: any, matchId: unknown)
 	local state = states[player]
 	if not state or state.target then return end
-	if player:GetAttribute("InCopyChaosLobby") == true or player:GetAttribute("MatchId") ~= matchId then return end
+	if player:GetAttribute("InCopyChaosLobby") == true or player:GetAttribute("Eliminated") == true
+		or player:GetAttribute("MatchId") ~= matchId then return end
 	if not isPositiveInteger(generation) or generation ~= state.generation then return end
 	if not isPositiveInteger(sequence) or sequence <= state.sequence then return end
 	if typeof(jumpId) ~= "number" or not isFinite(jumpId) or jumpId % 1 ~= 0 or jumpId < 0 or jumpId > 2147483647 then return end
 	if typeof(jumpEventId) ~= "number" or not isFinite(jumpEventId) or jumpEventId % 1 ~= 0 or jumpEventId < 0 or jumpEventId > 2147483647 then return end
 	if jumpId < state.jumpId or (mode ~= "Walk" and mode ~= "Run") then return end
 	if jumpEventId ~= 0 and (jumpEventId ~= jumpId or jumpEventId < state.lastSeenJumpEventId) then return end
+	-- A client counts at most one takeoff per sample. A bigger step would push the counter past every
+	-- later legitimate jump and mute it for followers.
+	if jumpId - state.jumpId > sequence - state.sequence then return end
 	local horizontal = validDirection(direction)
 	if not horizontal then return end
 	local _, humanoid = getLiveCharacter(player)
@@ -444,21 +474,28 @@ local function onHeartbeat()
 		if not state.target then continue end
 		local _, humanoid = getLiveCharacter(follower)
 		if not humanoid then continue end
-		if not Targets.sameMatch(follower,state.target) or not getLiveCharacter(state.target) then
+		local _, _, targetRoot = getLiveCharacter(state.target)
+		local _, _, followerRoot = getLiveCharacter(follower)
+		local reason: string? = nil
+		if not targetRoot or not Targets.sameMatch(follower,state.target) then
+			reason = "Your target is gone. You have control."
+		elseif followerRoot and (followerRoot.Position - targetRoot.Position).Magnitude > CopyConfig.BreakRange then
+			reason = "Too far apart. You have control."
+		end
+		if reason then
 			sendCount(clearEdge(follower))
-			sendUnsolicited(follower)
+			sendUnsolicited(follower, reason)
 			continue
 		end
 		local leader = resolveLeader(follower)
 		applyMovement(humanoid, state, leader, now)
 	end
-	local model, player = noob, owner
-	if model and player then
-		local _, human = getLiveCharacter(model)
-		if human and states[player] and not states[player].target and Targets.sameMatch(player, model) and getLiveCharacter(player) then
-			applyMovement(human, playback, player, now)
+	for player, lead in leads do
+		local _, human = getLiveCharacter(lead.model)
+		if human and states[player] and not states[player].target and Targets.sameMatch(player, lead.model) and getLiveCharacter(player) then
+			applyMovement(human, lead.playback, player, now)
 		else
-			releaseNoob(model)
+			releaseNoob(player)
 			sendCount(player)
 		end
 	end
@@ -471,7 +508,7 @@ local function clearRelations(player: Player)
 	for follower, state in states do
 		if state.target == player then
 			clearEdge(follower)
-			sendUnsolicited(follower)
+			sendUnsolicited(follower, "Your target is gone. You have control.")
 		end
 	end
 	local state = states[player]
@@ -489,9 +526,7 @@ end
 
 -- Session boundaries detach links without resetting packet counters on a live character.
 function CopyService.detach(target: Target)
-	local previous = owner
-	releaseNoob(target)
-	if previous and not owner then sendCount(previous) end
+	sendCount(releaseNoob(target))
 	if target:IsA("Player") then
 		sendCount(clearEdge(target))
 		local state = states[target]
@@ -503,7 +538,7 @@ function CopyService.detach(target: Target)
 	for follower,state in states do
 		if state.target == target then
 			clearEdge(follower)
-			sendUnsolicited(follower)
+			sendUnsolicited(follower, "Your target is out. You have control.")
 		end
 	end
 	if target:IsA("Player") then sendUnsolicited(target) end
@@ -511,7 +546,7 @@ end
 
 function CopyService.practiceSource(model: Model): (Vector3, boolean) -> ()
 	local id = Targets.id(model)
-	assert(RunService:IsStudio() and id < -2147483647 and not practice[id])
+	assert(id < -2147483647 and not practice[id])
 	practice[id] = model
 	local source: {generation: number, sample: MovementSample?} = {generation=1, sample=nil}
 	sources[model] = source
@@ -524,6 +559,28 @@ function CopyService.practiceSource(model: Model): (Vector3, boolean) -> ()
 			jumpId=jump, jumpEventId=if jumped then jump else nil, receivedAt=os.clock(),
 		}
 	end
+end
+
+-- The immediate target and how long the link has lasted.
+function CopyService.link(player: Player): (Target?, number)
+	local state = states[player]
+	if not state or not state.target then return nil, 0 end
+	return state.target, os.clock() - state.linkedAt
+end
+
+function CopyService.isLeading(player: Player): boolean
+	return leads[player] ~= nil
+end
+
+-- True while the player is linked and the movement they mirror is fresh and non-zero.
+function CopyService.isMirroring(player: Player): boolean
+	local state = states[player]
+	if not state or not state.target then return false end
+	local leader = resolveLeader(player)
+	local leaderState = if not leader then nil elseif leader:IsA("Model") then sources[leader] else states[leader]
+	local sample = if leaderState then leaderState.sample else nil
+	return sample ~= nil and sample.direction.Magnitude > 0.1
+		and os.clock() - sample.receivedAt <= CopyConfig.StaleMovementTimeout
 end
 
 local function bindPlayer(player: Player)
@@ -541,12 +598,14 @@ local function bindPlayer(player: Player)
 		lastRequestId = 0,
 		lastSyncAt = -math.huge,
 		lastDisconnectAckAt = -math.huge,
+		lastRejectAt = -math.huge,
 		windowStartedAt = os.clock(),
 		samplesInWindow = 0,
 		connections = {},
 		characterDeathConnection = nil,
 		lastAppliedJumpId = 0,
 		resolvedLeaderUserId = nil,
+		linkedAt = 0,
 	}
 	states[player] = state
 

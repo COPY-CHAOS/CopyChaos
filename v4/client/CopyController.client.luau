@@ -60,7 +60,7 @@ local function candidates(): {Target}
 	local result: {Target} = {}
 	for _,player in Players:GetPlayers() do table.insert(result,player) end
 	local practice = workspace:FindFirstChild("PracticeTargets")
-	if practice and RunService:IsStudio() then
+	if practice then
 		for _,model in practice:GetChildren() do
 			if model:IsA("Model") and model:GetAttribute("PracticeId") then table.insert(result,model) end
 		end
@@ -84,6 +84,16 @@ local function setSelection(player: Target?, character: Model?)
 	selectedCharacter = character
 	highlight.Adornee = character
 	highlight.Enabled = character ~= nil
+end
+
+-- Shift on keyboards, the RUN button on touch screens.
+local function wantsRun(): boolean
+	return UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) or localPlayer:GetAttribute("Running") == true
+end
+
+-- Lobby visitors and spectators never send movement or start links.
+local function inPlay(): boolean
+	return localPlayer:GetAttribute("InCopyChaosLobby") ~= true and localPlayer:GetAttribute("Eliminated") ~= true
 end
 
 local function setMovementLocked(locked: boolean)
@@ -110,8 +120,7 @@ local function setMovementLocked(locked: boolean)
 	end
 	local _, humanoid = getLiveCharacter(localPlayer)
 	if humanoid and not locked then
-		local running = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
-		humanoid.WalkSpeed = if running then CopyConfig.RunSpeed else CopyConfig.WalkSpeed
+		humanoid.WalkSpeed = if wantsRun() then CopyConfig.RunSpeed else CopyConfig.WalkSpeed
 	end
 end
 
@@ -126,6 +135,8 @@ local function refreshHud(nearby: { Target })
 	if pendingCopyTargetId and not currentTargetUserId then
 		targetName = "Connecting..."
 	end
+	-- Other interface scripts read this local attribute for sounds and hints.
+	localPlayer:SetAttribute("Copying", if currentTargetUserId then targetName else nil)
 	hud.render(nearby, selectedPlayer, targetName, followerCount, notice, noobFollowing)
 end
 
@@ -133,7 +144,7 @@ local function collectNearby(): { Target }
 	local nearby: { Target } = {}
 	local _, _, localRoot = getLiveCharacter(localPlayer)
 	local selectionIsCurrent = false
-	if localRoot then
+	if localRoot and inPlay() then
 		for _, player in candidates() do
 			local character = getNearbyCharacter(player, localRoot.Position)
 			if character then
@@ -278,6 +289,8 @@ copyState.OnClientEvent:Connect(function(message: CopyProtocol.CopyStateMessage)
 		else
 			notice = nil
 		end
+	elseif type(message.reason) == "string" then
+		notice = message.reason
 	end
 	if type(message.followerCount) == "number" then
 		followerCount = math.max(0, math.floor(message.followerCount))
@@ -297,6 +310,12 @@ copyState.OnClientEvent:Connect(function(message: CopyProtocol.CopyStateMessage)
 	refreshHud(collectNearby())
 end)
 
+local function onTakeoff()
+	if not inPlay() or currentTargetUserId or pendingCopyTargetId or not characterGeneration then return end
+	jumpId += 1
+	jumpRepeatsRemaining = CopyConfig.JumpRetransmitSamples
+end
+
 local function onCharacterAdded(character: Model)
 	pendingReverseId = nil
 	noobFollowing = false
@@ -304,6 +323,11 @@ local function onCharacterAdded(character: Model)
 	lastMode = nil
 	local humanoid = character:WaitForChild("Humanoid", 10)
 	if humanoid and humanoid:IsA("Humanoid") then
+		-- One event per real takeoff. JumpRequest repeats while the key is held, which would run the
+		-- counter ahead of the jumps other players can actually see.
+		humanoid.StateChanged:Connect(function(_, state)
+			if state == Enum.HumanoidStateType.Jumping then onTakeoff() end
+		end)
 		if currentTargetUserId or pendingCopyTargetId then
 			setMovementLocked(true)
 		else
@@ -334,20 +358,8 @@ localPlayer:GetAttributeChangedSignal("MatchId"):Connect(function()
 	lastMode = nil
 end)
 
-UserInputService.JumpRequest:Connect(function()
-	if localPlayer:GetAttribute("InCopyChaosLobby") == true then return end
-	if currentTargetUserId or pendingCopyTargetId or not characterGeneration then
-		return
-	end
-	local _, humanoid = getLiveCharacter(localPlayer)
-	if humanoid and humanoid.FloorMaterial ~= Enum.Material.Air then
-		jumpId += 1
-		jumpRepeatsRemaining = CopyConfig.JumpRetransmitSamples
-	end
-end)
-
 local function sendMovementSample()
-	if localPlayer:GetAttribute("InCopyChaosLobby") == true then return end
+	if not inPlay() then return end
 	local generation = characterGeneration
 	if not generation or currentTargetUserId or pendingCopyTargetId then
 		return
@@ -356,7 +368,7 @@ local function sendMovementSample()
 	if not humanoid then
 		return
 	end
-	local mode = if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then "Run" else "Walk"
+	local mode = if wantsRun() then "Run" else "Walk"
 	if mode ~= lastMode then
 		humanoid.WalkSpeed = if mode == "Run" then CopyConfig.RunSpeed else CopyConfig.WalkSpeed
 		lastMode = mode

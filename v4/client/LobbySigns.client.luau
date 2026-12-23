@@ -31,7 +31,7 @@ sign(gallery:WaitForChild("WatchSign"),Enum.NormalId.Front,"MATCH OVERLOOK",ambe
 local live = sign(gallery:WaitForChild("LiveSign"),Enum.NormalId.Front,"",amber)
 local function refresh()
 	local id = match:GetAttribute("Map")
-	if match:GetAttribute("Phase")=="Active" and id and config.Names[id] then
+	if id and config.Names[id] then
 		-- Looking down the ramp toward +Z, the original is on the right.
 		local name = string.upper(config.Names[id])
 		live.Text = if id=="Arena" then "LIVE   /   "..name.."   >>" else "<<   LIVE   /   "..name
