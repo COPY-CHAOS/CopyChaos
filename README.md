@@ -1,6 +1,6 @@
 # COPY CHAOS
 
-COPY CHAOS is a Roblox multiplayer party game. Copy another player's movement from where you stand, then disconnect before they lead you off the arena.
+COPY CHAOS is a Roblox multiplayer party game. Copy another player's movement from where you stand, then disconnect before they lead you off The arena.
 
 ## Local setup on Windows
 
