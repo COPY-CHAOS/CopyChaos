@@ -181,8 +181,33 @@ function CopyHud.mount(playerGui: PlayerGui): Hud
 		emptyLabel.Position = UDim2.fromOffset(12,if small then 106 else 169)
 		noticeLabel.Position = UDim2.fromOffset(12,if small then 184 else 294)
 	end
+	-- Keyboards run with Shift. Touch players get a toggle beside the jump button.
+	local input = game:GetService("UserInputService")
+	local me = game:GetService("Players").LocalPlayer
+	local runButton = makeButton(panel, "Run", "RUN", ROW_COLOR)
+	runButton.Parent = screen
+	runButton.AnchorPoint = Vector2.new(1, 1)
+	local function showRun()
+		local on = me:GetAttribute("Running") == true
+		runButton.BackgroundColor3 = if on then SELECTED_COLOR else ROW_COLOR
+		runButton.Text = if on then "RUN ON" else "RUN"
+		runButton.Visible = input.TouchEnabled and me:GetAttribute("Copying") == nil
+	end
+	runButton.Activated:Connect(function() me:SetAttribute("Running", not me:GetAttribute("Running")) end)
+	me:GetAttributeChangedSignal("Running"):Connect(showRun)
+	me:GetAttributeChangedSignal("Copying"):Connect(showRun)
+	input:GetPropertyChangedSignal("TouchEnabled"):Connect(showRun)
+	showRun()
+	local function placeRun()
+		local camera = workspace.CurrentCamera
+		local small = camera ~= nil and math.min(camera.ViewportSize.X, camera.ViewportSize.Y) <= 500
+		runButton.Size = if small then UDim2.fromOffset(66, 56) else UDim2.fromOffset(92, 72)
+		runButton.Position = if small then UDim2.new(1, -105, 1, -26) else UDim2.new(1, -185, 1, -110)
+	end
+
 	local observeViewport = require(script.Parent.ObserveViewport)
 	observeViewport(fit)
+	observeViewport(placeRun)
 
 	local rows: { [Target]: TextButton? } = {}
 	local selectHandler: SelectHandler? = nil

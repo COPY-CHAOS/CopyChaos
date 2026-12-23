@@ -10,7 +10,15 @@ local active=0
 local memory=Run:IsStudio() and game.PlaceId==0
 local storeName=if Run:IsStudio() then "CopyTheMove_Profile_v4_Studio" else "CopyTheMove_Profile_v4"
 local function fresh()
- return {balance=0,xp=0,day=0,lastDay=-1,trails={},emotes={},equipped="",receipts={}}
+ return {balance=0,xp=0,day=0,lastDay=-1,trails={},emotes={},equipped="",receipts={},tutorial=false}
+end
+-- Older or partly damaged records gain missing fields. Existing values are never replaced.
+local function repair(data)
+ for key,value in fresh() do
+  if type(data[key])~=type(value) then data[key]=value end
+ end
+ if data.balance~=data.balance or data.balance<0 then data.balance=0 end
+ return data
 end
 local function sync(p,data)
  p:SetAttribute("Coins",data.balance)
@@ -20,6 +28,7 @@ local function sync(p,data)
  for name in data.trails do p:SetAttribute("Owns"..name,true) end
  for name in data.emotes do p:SetAttribute("Owns"..name,true) end
  p:SetAttribute("EquippedTrail",data.equipped~="" and data.equipped or nil)
+ p:SetAttribute("TutorialDone",data.tutorial==true)
  p:SetAttribute("Profile",if memory then "Studio" else "Ready")
 end
 -- One atomic update for the wallet, inventory and claim receipt. No local clock or client amounts.
@@ -47,13 +56,15 @@ local function process(data,action,key,today,amount,xp)
   if table.find(data.receipts,key) then return "Paid" end
   table.insert(data.receipts,key)
   if #data.receipts>64 then table.remove(data.receipts,1) end
-  data.balance+=amount
-  data.xp+=xp
+  data.balance+=math.max(0,amount)
+  data.xp+=math.max(0,xp)
+ elseif action=="Tutorial" then
+  data.tutorial=true
  end
  return "OK"
 end
 local session=game:GetService("HttpService"):GenerateGUID(false)
-local function enqueue(p,action,key,amount,xp)
+local function enqueue(p: Player,action: string,key: string?,amount: number?,xp: number?)
  local a=accounts[p]
  if not a then return end
  table.insert(a.jobs,{action,key,amount,xp})
@@ -66,7 +77,7 @@ local function enqueue(p,action,key,amount,xp)
    local result
    local today=math.floor(os.time()/86400)
    local function apply(data)
-    data=data or fresh()
+    data=if type(data)=="table" then repair(data) else fresh()
     result=process(data,job[1],job[2],today,job[3],job[4])
     return data
    end
@@ -86,6 +97,12 @@ local function enqueue(p,action,key,amount,xp)
    else
     warn("Profile transaction unavailable",job[1],data)
     if p.Parent==Players then p:SetAttribute("Profile","Unavailable") end
+    -- Nothing was written, so the stored record is intact. Keep trying to read it.
+    if job[1]=="Open" then
+     task.delay(30,function()
+      if accounts[p]==a and not a.data then enqueue(p,"Open") end
+     end)
+    end
    end
    if p.Parent==Players and job[1]=="Award" and string.sub(job[2],#session+1,#session+5)=="Round" then
     p:SetAttribute("RoundReceipt",if ok then job[2] else "Failed")
@@ -141,5 +158,11 @@ function Coins.award(p,kind,receipt,amount,xp)
  enqueue(p,"Award",ticket,amount,xp)
  return ticket
 end
-if Run:IsStudio() then Coins.inspectTransaction=process Coins.sampleProfile=fresh end
+function Coins.completeTutorial(p)
+ local a=accounts[p]
+ if not a or p:GetAttribute("TutorialDone") then return end
+ p:SetAttribute("TutorialDone",true)
+ enqueue(p,"Tutorial")
+end
+if Run:IsStudio() then Coins.repairProfile=repair Coins.inspectTransaction=process Coins.sampleProfile=fresh end
 return Coins

@@ -1,2 +1,5 @@
 [tools]
 rojo = "rojo-rbx/rojo@7.7.1"
+# Development checks only. Neither is needed to build or play the game.
+lune = "lune-org/lune@0.11.2"
+luau-lsp = "JohnnyMorganz/luau-lsp@1.71.0"

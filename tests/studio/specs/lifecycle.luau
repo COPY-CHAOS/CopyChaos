@@ -1,0 +1,100 @@
+-- Two clients: queue, votes, leaving, time limit, simultaneous falls, rewards, repeated rounds, shop.
+local T = require(script.Parent.TestLibrary)
+T.run(function()
+	local players = T.players(2)
+	local one, two = players[1], players[2]
+	local match = T.match()
+	local Match = require(game.ServerScriptService.CopyChaos.MatchService)
+	T.check("waits below the minimum", T.phase("Waiting", 5))
+	T.act(one, "Join")
+	T.check("one player is not enough", one:GetAttribute("Queued") and match:GetAttribute("Phase") == "Waiting", match:GetAttribute("Summary"))
+	T.act(two, "Join")
+	T.check("two players start the vote", T.phase("Countdown", 2))
+	T.act(one, "Vote", "SkyIslands")
+	T.check("a vote is counted", T.wait(1, function() return match:GetAttribute("SkyIslands") == 1 end))
+	T.act(two, "Vote", "NoSuchMap")
+	T.check("a made-up map is ignored", two:GetAttribute("Vote") == nil)
+	T.act(two, "Leave")
+	T.check("leaving during the vote cancels it", T.phase("Waiting", 2) and one:GetAttribute("Vote") == nil)
+	T.act(two, "Join") T.phase("Countdown", 3)
+	T.act(one, "Vote", "Arena") T.act(two, "Vote", "NeonCity")
+	T.check("round starts", T.phase("Prepare", 8))
+	local map = match:GetAttribute("Map")
+	T.check("a tie picks one of the tied maps", map == "Arena" or map == "NeonCity", map)
+	T.check("round card is shown", T.wait(2, function() return T.bot(one, "shown", "Match/RoundCard") end))
+	local round = Match.inspect()
+
+	one.Character:PivotTo(CFrame.new(round.entrants[one].spawn.Position - Vector3.new(0, 60, 0)))
+	T.check("falling before GO puts you back on your pad", T.wait(2, function()
+		return T.root(one).Position.Y > round.entrants[one].spawn.Position.Y and not one:GetAttribute("Eliminated")
+	end))
+	T.phase("Active", 6)
+	T.act(one, "Join") T.act(one, "Practice") T.act(one, "SpectateLeave")
+	T.check("lobby actions do nothing mid-round", one:GetAttribute("MatchId") ~= nil and not one:GetAttribute("Practicing") and not one:GetAttribute("InCopyChaosLobby"))
+	T.bot(one, "raw", 5000001, "Copy", two.UserId)
+	T.check("game HUD is visible in play", T.bot(one, "shown", "CopyChaosHUD/CopyPanel") and T.bot(one, "shown", "Match/Clock"))
+	-- Hold both on solid cells until time runs out.
+	local function dodge()
+		local folder = round.arena.Model:FindFirstChild("HazardFloorSegments")
+		if not folder then return end
+		for _, player in players do
+			local part = T.root(player)
+			for _, cell in folder:GetChildren() do
+				if cell.Name == "FloorCell" and math.abs(cell.Position.X - part.Position.X) < 4.2 and math.abs(cell.Position.Z - part.Position.Z) < 4.2
+					and (cell:GetAttribute("Falling") or not cell.CanCollide) then
+					for _, other in folder:GetChildren() do
+						if other.Name == "FloorCell" and other.CanCollide and not other:GetAttribute("Falling") then
+							player.Character:PivotTo(CFrame.new(other.Position + Vector3.yAxis * (other.Size.Y / 2 + 4)))
+							break
+						end
+					end
+				end
+			end
+		end
+	end
+	T.wait(18, function() dodge() return match:GetAttribute("Phase") ~= "Active" end)
+	T.check("the time limit ends the round", match:GetAttribute("Phase") == "Intermission")
+	task.wait(0.4)
+	local first, second = T.bot(one, "results"), T.bot(two, "results")
+	local rows = first and first.rows or {}
+	T.check("survivors at time-up share first place", #rows == 2 and rows[1].place == 1 and rows[2].place == 1 and rows[1].winner and rows[2].winner)
+	T.check("results panel is shown", T.bot(one, "shown", "Match/Results"))
+	T.check("coins match the results exactly once", first and second and T.wait(3, function() return one:GetAttribute("Coins") == rows[1].coins and two:GetAttribute("Coins") == rows[1].coins end),
+		`{one:GetAttribute("Coins")} vs {rows[1] and rows[1].coins}`)
+	T.check("no duplicate results", T.bot(one, "results") == nil)
+	T.check("joins open again after the intermission", T.wait(5, function() return match:GetAttribute("Phase") == "Waiting" end))
+
+	-- Second round: Copy Challenge, then both fall in the same step.
+	local coins = one:GetAttribute("Coins")
+	T.check("a second round starts", T.launch(players, "Arena") and match:GetAttribute("Map") == "Arena")
+	T.check("the variation rotates", match:GetAttribute("Variation") == "CopyChallenge", match:GetAttribute("Variation"))
+	T.phase("Active", 6)
+	round = Match.inspect()
+	for i = 1, 12 do T.bot(one, "copy", if i % 2 == 1 then "Copy" else "Disconnect", if i % 2 == 1 then two.UserId else nil) task.wait(0.16) end
+	T.check("spamming Copy earns no points", round.entrants[one].copySeconds == 0, round.entrants[one].copySeconds)
+	T.bot(one, "copy", "Copy", two.UserId) task.wait(1.7)
+	T.bot(two, "move", Vector3.new(0, 0, 1)) task.wait(1) T.bot(two, "move", Vector3.new(0, 0, -1)) task.wait(1) T.bot(two, "move", Vector3.zero)
+	T.check("moving while copying earns Copy Challenge time", round.entrants[one].copySeconds > 1 and round.entrants[two].copySeconds == 0, round.entrants[one].copySeconds)
+	for _, player in players do player.Character:PivotTo(CFrame.new(player.Character:GetPivot().Position + Vector3.new(0, -70, 0))) end
+	T.check("everyone out ends the round", T.phase("Intermission", 3))
+	task.wait(0.4)
+	first = T.bot(one, "results")
+	T.check("falling together is a draw", first and first.rows[1].place == 1 and first.rows[2].place == 1 and not first.rows[1].survived)
+	T.check("a draw pays no placement coins", first and first.rows[1].placePoints == 0)
+	T.check("no payment under the minimum survival time", T.wait(1, function() return one:GetAttribute("Coins") ~= coins end) == (first.rows[1].coins > 0))
+
+	-- Shop: server prices, no negative balance.
+	T.wait(3, function() return one:GetAttribute("InCopyChaosLobby") end)
+	local before = one:GetAttribute("Coins")
+	local shop = game.ReplicatedStorage.CopyChaos.TrailShop
+	T.bot(one, "shop", "Lagoon") task.wait(0.9)
+	T.check("an unaffordable item is refused", before >= 100 or (one:GetAttribute("Coins") == before and not one:GetAttribute("OwnsLagoon")))
+	T.bot(one, "shop", "FreeStuff") T.bot(one, "shop", { 1 }) task.wait(0.9)
+	T.check("unknown items are ignored", one:GetAttribute("Coins") == before)
+	T.bot(one, "shop", "Claim") task.wait(0.9)
+	T.check("daily gift pays once", one:GetAttribute("Coins") == before + 100)
+	T.bot(one, "shop", "Claim") task.wait(0.9)
+	T.check("a second claim is refused", one:GetAttribute("Coins") == before + 100)
+	T.bot(one, "shop", "Lagoon") task.wait(0.9)
+	T.check("a purchase takes the server price and equips", one:GetAttribute("Coins") == before and one:GetAttribute("EquippedTrail") == "Lagoon")
+end)

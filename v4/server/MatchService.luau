@@ -1,4 +1,6 @@
 --!strict
+-- Round lifecycle: Waiting > Countdown > Prepare > Active > Intermission > Waiting.
+-- Everything a round owns lives in one Round record, so ending it cannot leave stale state behind.
 local Players = game:GetService("Players")
 local Run = game:GetService("RunService")
 local root = game:GetService("ReplicatedStorage").CopyChaos
@@ -8,369 +10,544 @@ local Queue = require(script.Parent.MatchQueue)
 local Zone = require(script.Parent.QueueZone)
 local Templates = require(script.Parent.ArenaTemplateService)
 local Copy = require(script.Parent.CopyService)
+local Coins = require(script.Parent.Coins)
+local Placement = require(script.Parent.Placement)
 local Practice = require(script.Parent.Practice)
+local PracticeArena = require(script.Parent.PracticeArena)
+local Scoring = require(script.Parent.Scoring)
+
+type Entrant = {
+	player: Player,
+	character: Model,
+	slot: number,
+	spawn: CFrame,
+	seconds: number,
+	copySeconds: number,
+	-- Elimination order. Nil while still in play.
+	order: number?,
+	reason: string?,
+	left: boolean,
+	-- Went back to the lobby after being eliminated.
+	home: boolean,
+	perched: boolean,
+	perch: number,
+	airborne: number,
+}
+type Round = {
+	serial: number,
+	map: string,
+	variation: config.Variation,
+	arena: any,
+	entrants: { [Player]: Entrant },
+	total: number,
+	active: boolean,
+	goAt: number,
+	endsAt: number,
+	eliminations: number,
+	fallY: number,
+}
+
 local Match = {}
+local live = Placement.live
+local move = Placement.move
 local studio = Run:IsStudio()
-local minimum = if studio then config.StudioMinimum else math.max(2,config.Minimum)
-local roster: {[Player]: Model} = {}
-local eliminated: {[Player]: boolean} = {}
-local arena: any = nil
-local endsAt = 0
-local fallThreshold = -math.huge
+local minimum = if studio then config.StudioMinimum else math.max(2, config.Minimum)
+local round: Round? = nil
 local serial = 0
-local Coins=require(script.Parent.Coins)
-local results=Instance.new("RemoteEvent")
-results.Name="Results"
-local scores={}
-local flying={}
-local function float(character)
- local root=character:FindFirstChild("HumanoidRootPart")
- if not root or flying[character] then return end
- local a=Instance.new("Attachment",root)
- a.Name="SkyLift"
- local f=Instance.new("VectorForce")
- f.RelativeTo=Enum.ActuatorRelativeTo.World
- f.ApplyAtCenterOfMass=true
- f.Attachment0=a
- f.Force=Vector3.yAxis*root.AssemblyMass*workspace.Gravity*.53
- f.Parent=a
- flying[character]=a
-end
-local function land(character)
- local a=flying[character]
- if a then a:Destroy() flying[character]=nil end
-end
-local function settle()
- local list={}
- local high=-1
- for player,row in scores do
-  if player.Parent==Players then
-   local score=math.floor(row.seconds+row.linked*2)
-   table.insert(list,{id=player.UserId,name=player.DisplayName,score=score})
-   high=math.max(high,score)
-  end
- end
- table.sort(list,function(a,b) return a.score>b.score end)
- for _,row in list do
-  row.winner=row.score==high
-  row.coins=if row.score<3 then 0 else 10+(if row.winner then 25 else 0)
-  row.xp=math.floor(row.score/3)
- end
- for _,row in list do
-  local player=Players:GetPlayerByUserId(row.id)
-  if player then
-   local ticket=if row.coins>0 then Coins.award(player,"Round",serial,row.coins,row.xp) else nil
-   results:FireClient(player,list,ticket)
-  end
- end
- table.clear(scores)
+local rotation = 1
+local readyAt = 0
+local lifts: { [Model]: Attachment } = {}
+
+local remote = Instance.new("RemoteEvent")
+remote.Name = "MatchAction"
+local results = Instance.new("RemoteEvent")
+results.Name = "Results"
+-- Server to client only: { kind = "Out", ... }
+local notice = Instance.new("RemoteEvent")
+notice.Name = "MatchNotice"
+
+local function safely(label: string, callback: () -> ())
+	local ok, reason = pcall(callback)
+	if not ok then warn("Match " .. label, reason) end
 end
 
-local function live(player: Player): BasePart?
-	local character = player.Character
-	local human = character and character:FindFirstChildOfClass("Humanoid")
-	local part = character and character:FindFirstChild("HumanoidRootPart")
-	if player.Parent == Players and human and human.Health > 0 and part and part:IsA("BasePart")
-		and part:IsDescendantOf(workspace) and not part.Anchored then return part end
-	return nil
+-- Sky Islands low gravity is a force on each character, so workspace.Gravity never changes.
+local function lift(character: Model)
+	local part = character:FindFirstChild("HumanoidRootPart")
+	if not part or not part:IsA("BasePart") or lifts[character] then return end
+	local attachment = Instance.new("Attachment")
+	attachment.Name = "SkyLift"
+	local force = Instance.new("VectorForce")
+	force.RelativeTo = Enum.ActuatorRelativeTo.World
+	force.ApplyAtCenterOfMass = true
+	force.Attachment0 = attachment
+	force.Force = Vector3.yAxis * part.AssemblyMass * workspace.Gravity * config.SkyLift
+	force.Parent = attachment
+	attachment.Parent = part
+	lifts[character] = attachment
 end
 
-local function move(player: Player, frame: CFrame)
-	local part = live(player)
-	if not part then return end
-	local human = (player.Character :: Model):FindFirstChildOfClass("Humanoid")
-	if human and human.SeatPart then
-		local weld = human.SeatPart:FindFirstChild("SeatWeld")
-		if weld then weld:Destroy() end
-		human.Sit = false
+local function land(character: Model)
+	local attachment = lifts[character]
+	lifts[character] = nil
+	if attachment then attachment:Destroy() end
+end
+
+local function survivors(current: Round): { Player }
+	local list = {}
+	for player, entrant in current.entrants do
+		if not entrant.order then table.insert(list, player) end
 	end
-	(player.Character :: Model):PivotTo(frame + Vector3.new(0,4,0))
-	part.AssemblyLinearVelocity = Vector3.zero
-	part.AssemblyAngularVelocity = Vector3.zero
+	table.sort(list, function(a, b) return a.UserId < b.UserId end)
+	return list
 end
 
-local function home(player: Player)
-	if roster[player] then land(roster[player]) end
-	local character = player.Character
-	local rootPart = character and character:FindFirstChild("HumanoidRootPart")
-	if rootPart and rootPart:IsA("BasePart") then rootPart.Anchored = false end
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if humanoid and humanoid.Health > 0 then
-		humanoid.WalkSpeed = 16
-		humanoid.JumpPower = 50
-		humanoid.AutoRotate = true
+local function spectate(current: Round, player: Player, direction: number)
+	local options = survivors(current)
+	if #options == 0 then
+		player:SetAttribute("SpectatorTargetUserId", nil)
+		return
 	end
-	roster[player] = nil
-	eliminated[player] = nil
-	player:SetAttribute("Eliminated", false)
-	player:SetAttribute("SpectatorTargetUserId", nil)
-	player:SetAttribute("MatchId",nil)
-	player:SetAttribute("InCopyChaosLobby",true)
-	local pad = workspace.Lobby.SpawnPoints.Spawn01
-	player.RespawnLocation = pad
-	local detached,reason = pcall(Copy.detach,player)
-	if not detached then warn("Copy detach failed",reason) end
-	move(player,pad.CFrame)
-end
-
-local function pickSpectatorTarget(player: Player, direction: number?): Player?
-	local survivors = {}
-	for candidate in roster do
-		if candidate ~= player and live(candidate) then table.insert(survivors, candidate) end
-	end
-	table.sort(survivors, function(a,b) return a.UserId < b.UserId end)
-	if #survivors == 0 then player:SetAttribute("SpectatorTargetUserId", nil); return nil end
-	local current = player:GetAttribute("SpectatorTargetUserId")
+	local watching = player:GetAttribute("SpectatorTargetUserId")
 	local index = 0
-	for i,candidate in survivors do if candidate.UserId == current then index = i; break end end
-	index = ((index - 1 + (direction or 1)) % #survivors) + 1
-	player:SetAttribute("SpectatorTargetUserId", survivors[index].UserId)
-	return survivors[index]
-end
-
-local function eliminate(player: Player)
-	if not roster[player] then return end
-	local character = roster[player]
-	land(character)
-	roster[player] = nil
-	eliminated[player] = true
-	scores[player] = nil
-	player:SetAttribute("Eliminated", true)
-	player:SetAttribute("Queued", nil)
-	player:SetAttribute("Vote", nil)
-	player.RespawnLocation = nil
-	local characterNow = player.Character
-	local rootPart = characterNow and characterNow:FindFirstChild("HumanoidRootPart")
-	local humanoid = characterNow and characterNow:FindFirstChildOfClass("Humanoid")
-	if rootPart and rootPart:IsA("BasePart") and humanoid and humanoid.Health > 0 then
-		rootPart.Anchored = true
-		humanoid.WalkSpeed = 0
-		humanoid.JumpPower = 0
-		humanoid.AutoRotate = false
+	for i, candidate in options do
+		if candidate.UserId == watching then index = i break end
 	end
-	local detached, reason = pcall(Copy.detach, player)
-	if not detached then warn("Copy detach failed during elimination", reason) end
-	for spectator in eliminated do pickSpectatorTarget(spectator, 0) end
+	-- A target that is no longer in play falls back to the first survivor.
+	index = if index == 0 then 1 else (index - 1 + direction) % #options + 1
+	player:SetAttribute("SpectatorTargetUserId", options[index].UserId)
 end
 
-local function safely(callback: () -> ())
-	local ok,reason = pcall(callback)
-	if not ok then warn("Match cleanup",reason) end
+local function announceCounts(current: Round)
+	remote:SetAttribute("Alive", #survivors(current))
+	remote:SetAttribute("Total", current.total)
+end
+
+-- Everyone passed in went out in the same server step and shares a place.
+local function eliminate(current: Round, group: { Entrant }, reason: string?)
+	local out: { Entrant } = {}
+	for _, entrant in group do
+		if not entrant.order and not table.find(out, entrant) then table.insert(out, entrant) end
+	end
+	if #out == 0 then return end
+	current.eliminations += 1
+	for _, entrant in out do
+		entrant.order = current.eliminations
+		entrant.reason = reason or entrant.reason or "Eliminated"
+	end
+	local remaining = #survivors(current)
+	for _, entrant in out do
+		local player = entrant.player
+		land(entrant.character)
+		player:SetAttribute("Eliminated", true)
+		player:SetAttribute("PerchLeft", nil)
+		safely("spectator hold", function() Placement.hold(player, entrant.slot) end)
+		for other in current.entrants do
+			if other.Parent == Players then
+				notice:FireClient(other, {
+					kind = "Out",
+					userId = player.UserId,
+					name = player.DisplayName,
+					reason = entrant.reason,
+					place = remaining + 1,
+					remaining = remaining,
+				})
+			end
+		end
+	end
+	for player, entrant in current.entrants do
+		if entrant.order and not entrant.home and player.Parent == Players then spectate(current, player, 0) end
+	end
+	announceCounts(current)
+end
+
+local function settle(current: Round, roundSeconds: number)
+	local entries: { Scoring.Entry } = {}
+	for player, entrant in current.entrants do
+		table.insert(entries, {
+			id = player.UserId,
+			name = player.DisplayName,
+			seconds = entrant.seconds,
+			copySeconds = entrant.copySeconds,
+			order = entrant.order,
+			left = entrant.left,
+		})
+	end
+	local rows = Scoring.results(entries, roundSeconds, current.variation, config)
+	local info = {
+		map = config.Names[current.map],
+		variation = current.variation.name,
+		copyPoints = current.variation.copyPoints > 0,
+	}
+	for _, row in rows do
+		for player, entrant in current.entrants do
+			if player.UserId ~= row.id or entrant.left or player.Parent ~= Players then continue end
+			local paid = row.coins > 0 or row.xp > 0
+			local ticket = if paid then Coins.award(player, "Round", current.serial, row.coins, row.xp) else nil
+			results:FireClient(player, rows, ticket, info)
+		end
+	end
 end
 
 function Match.finish()
-	local session = arena
-	if not session then return end
-	arena = nil
-	fallThreshold = -math.huge
-	for char in flying do land(char) end
-	for player in roster do safely(function() home(player) end) end
-	for player in eliminated do safely(function() home(player) end) end
-	table.clear(roster)
-	table.clear(eliminated)
-	safely(Practice.stop)
-	safely(settle)
-	safely(session.Destroy)
-	if session.Model.Name ~= "Arena" and session.Model.Parent then session.Model:Destroy() end
+	local current = round
+	if not current then return end
+	-- Cleared first: nothing below can settle or pay the same round twice.
+	round = nil
+	local roundSeconds = if current.active then os.clock() - (current.goAt) else 0
+	readyAt = os.clock() + config.Intermission
+	for character in lifts do land(character) end
+	for player, entrant in current.entrants do
+		if not entrant.home and not entrant.left then
+			safely("return", function() Placement.home(player) end)
+		end
+	end
+	safely("practice cleanup", Practice.stop)
+	safely("results", function() settle(current, roundSeconds) end)
+	safely("arena cleanup", current.arena.Destroy)
+	for _, name in { "Map", "EndsAt", "Alive", "Total", "Wave" } do remote:SetAttribute(name, nil) end
+	remote:SetAttribute("Phase", "Intermission")
+	rotation = rotation % #config.Rotation + 1
 end
 
-local function launch(id: string, participants: {Player})
-	assert(not arena)
+-- Builds the arena and places everyone. Never yields. On error the caller unwinds.
+local function launch(map: string, people: { Player })
+	assert(not round, "A round is already running")
+	local variation = config.Variations[config.Rotation[rotation]]
 	local pivot = CFrame.new(layout.TemplatePosition)
 	-- Imported model pivots may inherit a rotated cylinder frame.
-	if id ~= "Arena" then
-		local source = game.ServerStorage.CopyChaosArenaTemplates:FindFirstChild(id)
-		assert(source and source:IsA("Model"),"Missing template")
+	if map ~= "Arena" then
+		local source = game.ServerStorage.CopyChaosArenaTemplates:FindFirstChild(map)
+		assert(source and source:IsA("Model"), "Missing template")
 		pivot *= source:GetPivot().Rotation
 	end
-	arena = Templates.create(id,pivot)
-	local pads = arena.GetSpawnPoints()
-	assert(#pads >= #participants,"Insufficient spawns")
-	local filter = RaycastParams.new()
-	filter.FilterType = Enum.RaycastFilterType.Include
-	filter.FilterDescendantsInstances = {arena.Model}
-	filter.RespectCanCollide = true
-	local foundation = arena.Model:FindFirstChild("Platform") or arena.Model:FindFirstChild("RingCore") or arena.Model:FindFirstChild("CentralPlatform")
-	local floorSegments = arena.Model:FindFirstChild("HazardFloorSegments")
-	local segmentedFloor = floorSegments and floorSegments:IsA("Folder") and #floorSegments:GetChildren() > 0
-	assert(foundation and foundation:IsA("BasePart") and foundation.Anchored
-		and (foundation.CanCollide or segmentedFloor), "Missing arena floor")
-	local floorThickness = if foundation.Name == "RingCore" then foundation.Size.X else foundation.Size.Y
-	fallThreshold = foundation.Position.Y - floorThickness * 0.5 - 18
-	local floorOnly = RaycastParams.new()
-	floorOnly.FilterType = Enum.RaycastFilterType.Include
-	floorOnly.FilterDescendantsInstances = {if segmentedFloor then floorSegments else foundation}
-	for i,player in participants do
-		local pad = pads[i]
-		assert(live(player) and pad.Anchored and pad.Enabled and pad.Neutral,"Invalid participant or spawn")
-		local hit = workspace:Raycast(pad.Position+Vector3.yAxis*5,-Vector3.yAxis*8,filter)
-		assert(hit and math.abs(hit.Position.Y-pad.Position.Y)<2,"Unsupported or obstructed spawn")
-		local support = workspace:Raycast(pad.Position+Vector3.yAxis*2,-Vector3.yAxis*4,floorOnly)
-		assert(support and support.Normal.Y>0.9,"Spawn off floor")
-		for j = 1,i-1 do assert((pads[j].Position-pad.Position).Magnitude >= 5,"Overlapping spawns") end
-	end
 	serial += 1
-	for i,player in participants do
-		roster[player] = player.Character :: Model
-		local spawnFrame = pads[i].CFrame
-		-- Keep enough room for a full mirrored stride in either direction.
-		if studio and config.StudioPractice and #participants==1 and id=="ChaosRing" then
-			spawnFrame += Vector3.new(-5,0,0)
+	local arena = Templates.create(map, pivot)
+	local floor = arena.Model:FindFirstChild("Platform") or arena.Model:FindFirstChild("RingCore") or arena.Model:FindFirstChild("CentralPlatform")
+	local current: Round = {
+		serial = serial,
+		map = map,
+		variation = variation,
+		arena = arena,
+		entrants = {},
+		total = 0,
+		active = false,
+		goAt = os.clock() + config.Prepare,
+		endsAt = math.huge,
+		eliminations = 0,
+		fallY = -math.huge,
+	}
+	round = current
+	assert(floor and floor:IsA("BasePart"), "Missing arena floor")
+	local thickness = if floor.Name == "RingCore" then floor.Size.X else floor.Size.Y
+	current.fallY = floor.Position.Y - thickness / 2 - config.FallDepth
+
+	local pads = arena.GetSpawnPoints()
+	assert(#pads >= #people, "Not enough spawn points")
+	local ground = RaycastParams.new()
+	ground.FilterType = Enum.RaycastFilterType.Include
+	ground.FilterDescendantsInstances = { arena.Model }
+	ground.RespectCanCollide = true
+	for index, player in people do
+		local pad = pads[index]
+		local hit = workspace:Raycast(pad.Position + Vector3.yAxis * 5, -Vector3.yAxis * 8, ground)
+		assert(hit and arena.IsFloor(hit.Instance) and math.abs(hit.Position.Y - pad.Position.Y) < 2, "Blocked or unsupported spawn " .. pad.Name)
+		for other = 1, index - 1 do
+			assert((pads[other].Position - pad.Position).Magnitude >= 5, "Overlapping spawns")
 		end
-		move(player,spawnFrame)
-		local part = live(player)
-		assert(part and (part.Position-spawnFrame.Position).Magnitude < 7,"Placement failed")
-		player:SetAttribute("InCopyChaosLobby",false)
-		player:SetAttribute("MatchId",serial)
-		player:SetAttribute("Eliminated", false)
+		current.entrants[player] = {
+			player = player,
+			character = player.Character :: Model,
+			slot = index,
+			spawn = pad.CFrame,
+			seconds = 0,
+			copySeconds = 0,
+			order = nil,
+			reason = nil,
+			left = false,
+			home = false,
+			perched = false,
+			perch = 0,
+			airborne = 0,
+		}
+		current.total += 1
+		player:SetAttribute("InCopyChaosLobby", false)
+		player:SetAttribute("Eliminated", nil)
+		player:SetAttribute("MatchId", serial)
+		move(player, pad.CFrame)
+		if map == "SkyIslands" then lift(player.Character :: Model) end
 	end
-	arena.StartHazards()
-	if studio and config.StudioPractice and #participants==1 then Practice.start(arena.Model,serial) end
-	for player,char in roster do
-  scores[player]={seconds=0,linked=0}
-  if id=="SkyIslands" then float(char) end
- end
- if id=="SkyIslands" and workspace:FindFirstChild("PracticeTargets") then
-  for _,npc in workspace.PracticeTargets:GetChildren() do float(npc) end
- end
- endsAt = os.clock()+config.Duration
+	if studio and config.StudioPractice and #people == 1 then
+		local noob = Practice.start(arena.Model, serial)
+		if map == "SkyIslands" then lift(noob) end
+	end
+end
+
+local function begin(current: Round, now: number)
+	current.active = true
+	current.goAt = now
+	current.endsAt = now + current.variation.duration
+	current.arena.StartHazards({ rate = current.variation.hazardRate, random = Random.new() })
+	remote:SetAttribute("Seconds", nil)
+	remote:SetAttribute("EndsAt", workspace:GetServerTimeNow() + current.variation.duration)
+	remote:SetAttribute("Phase", "Active")
+end
+
+local supportRay = RaycastParams.new()
+supportRay.FilterType = Enum.RaycastFilterType.Include
+supportRay.RespectCanCollide = true
+
+-- Decks, bridges and crates are short breaks, not hiding places. Returns true when time runs out.
+local function updatePerch(current: Round, entrant: Entrant, part: BasePart, dt: number): boolean
+	local human = entrant.character:FindFirstChildOfClass("Humanoid")
+	local reach = (if human then human.HipHeight else 2) + part.Size.Y / 2 + 1.5
+	local hit = workspace:Raycast(part.Position, -Vector3.yAxis * math.max(4.5, reach), supportRay)
+	if hit then
+		entrant.airborne = 0
+		entrant.perched = not current.arena.IsFloor(hit.Instance)
+	else
+		-- Hopping on a perch keeps its timer running. Hanging in the air counts as one.
+		entrant.airborne += dt
+		if entrant.airborne > config.AirborneLimit then entrant.perched = true end
+	end
+	entrant.perch = if entrant.perched then entrant.perch + dt else math.max(0, entrant.perch - dt * 2)
+	local remaining = config.PerchLimit - entrant.perch
+	entrant.player:SetAttribute("PerchLeft", if entrant.perched and remaining <= config.PerchWarning then math.max(0, math.ceil(remaining)) else nil)
+	return remaining <= 0
+end
+
+local function updateCopyBonus(current: Round, entrant: Entrant, part: BasePart, dt: number)
+	if current.variation.copyPoints <= 0 then return end
+	local target, age = Copy.link(entrant.player)
+	if not target or not target:IsA("Player") or age < config.Scoring.MinimumLinkSeconds then return end
+	local velocity = part.AssemblyLinearVelocity
+	if Vector3.new(velocity.X, 0, velocity.Z).Magnitude < config.Scoring.MinimumCopySpeed then return end
+	if Copy.isMirroring(entrant.player) then entrant.copySeconds += dt end
+end
+
+local function updateRound(current: Round, now: number, dt: number)
+	local group: { Entrant } = {}
+	supportRay.FilterDescendantsInstances = { current.arena.Model }
+	for player, entrant in current.entrants do
+		if entrant.order then continue end
+		local part = live(player)
+		if player.Character ~= entrant.character or not part then
+			entrant.reason = "Reset"
+			table.insert(group, entrant)
+		elseif part.Position.Y < current.fallY then
+			if current.active then
+				entrant.reason = "Fell into the void"
+				table.insert(group, entrant)
+			else
+				move(player, entrant.spawn) -- Nobody goes out before GO.
+			end
+		elseif current.active then
+			entrant.seconds += dt
+			updateCopyBonus(current, entrant, part, dt)
+			if updatePerch(current, entrant, part, dt) then
+				entrant.reason = "Stayed off the floor"
+				table.insert(group, entrant)
+			end
+		end
+	end
+	eliminate(current, group)
+
+	if not current.active then
+		local left = math.max(0, math.ceil(current.goAt - now))
+		remote:SetAttribute("Seconds", left)
+		if now >= current.goAt then begin(current, now) end
+	else
+		local elapsed = now - current.goAt
+		if current.arena.Step(elapsed, elapsed / current.variation.duration) then
+			remote:SetAttribute("Wave", (remote:GetAttribute("Wave") or 0) + 1)
+		end
+	end
+
+	local alive = #survivors(current)
+	if alive == 0 or (current.total >= 2 and alive <= 1) or now >= current.endsAt or not current.arena.Model.Parent then
+		Match.finish()
+	end
+end
+
+local function bind(player: Player)
+	player.CharacterRemoving:Connect(function(character)
+		local current = round
+		local entrant = if current then current.entrants[player] else nil
+		if current and entrant and entrant.character == character then
+			eliminate(current, { entrant }, "Reset")
+		end
+	end)
+	player.CharacterAdded:Connect(function(character)
+		-- Eliminated players respawn straight into their spectator spot.
+		local current = round
+		local entrant = if current then current.entrants[player] else nil
+		if not current or not entrant or not entrant.order or entrant.home then return end
+		character:WaitForChild("HumanoidRootPart", 10)
+		character:WaitForChild("Humanoid", 10)
+		-- Roblox moves a new character to its spawn after this event, so wait for that to finish.
+		task.wait(0.1)
+		if round == current and not entrant.home and player.Character == character then
+			safely("spectator hold", function() Placement.hold(player, entrant.slot) end)
+		end
+	end)
 end
 
 function Match.start()
-	results.Parent=root
-	local zone,title = Zone.create(workspace.Lobby)
+	Placement.start()
+	PracticeArena.run()
+	local zone, title = Zone.create(workspace.Lobby)
 	local maps = {}
 	local folder = game.ServerStorage:FindFirstChild("CopyChaosArenaTemplates")
-	for _,id in config.Maps do
-		local source = if id=="Arena" then workspace else folder
-		if source and source:FindFirstChild(id) then table.insert(maps,id) end
+	for _, id in config.Maps do
+		local source = if id == "Arena" then workspace else folder
+		if source and source:FindFirstChild(id) then table.insert(maps, id) end
 	end
-	local queue = Queue.new(minimum,maps)
-	local remote = Instance.new("RemoteEvent")
-	remote.Name = "MatchAction"
-	remote:SetAttribute("Voting",#maps>1)
-	local last: {[Player]: number} = {}
+	local queue = Queue.new(minimum, maps)
+	remote:SetAttribute("Voting", #maps > 1)
+
 	local function inside(part: BasePart): boolean
 		local p = zone.CFrame:PointToObjectSpace(part.Position)
-		return math.abs(p.X)<=zone.Size.X/2 and math.abs(p.Z)<=zone.Size.Z/2 and p.Y>=0 and p.Y<=13
+		return math.abs(p.X) <= zone.Size.X / 2 and math.abs(p.Z) <= zone.Size.Z / 2 and p.Y >= 0 and p.Y <= 13
 	end
 	local function eligible(player: Player): BasePart?
 		if player:GetAttribute("InCopyChaosLobby") ~= true then return nil end
 		return live(player)
 	end
-	local function remove(player: Player)
-		queue.leave(player)
-		if roster[player] then home(player) end
-	end
-	local function bind(player: Player)
-		player.CharacterRemoving:Connect(function()
-			if roster[player] then eliminate(player) else remove(player) end
-		end)
-		player.CharacterAdded:Connect(function(character)
-			if not eliminated[player] then return end
-			task.spawn(function()
-				local rootPart = character:WaitForChild("HumanoidRootPart", 10)
-				local humanoid = character:WaitForChild("Humanoid", 10)
-				if not eliminated[player] or player.Character ~= character then return end
-				if rootPart and rootPart:IsA("BasePart") and humanoid and humanoid:IsA("Humanoid") then
-					rootPart.Anchored = true
-					humanoid.WalkSpeed = 0
-					humanoid.JumpPower = 0
-					humanoid.AutoRotate = false
-				end
-			end)
-		end)
-	end
+
 	Players.PlayerAdded:Connect(bind)
-	for _,player in Players:GetPlayers() do bind(player) end
+	for _, player in Players:GetPlayers() do bind(player) end
+
+	local last: { [Player]: number } = {}
 	Players.PlayerRemoving:Connect(function(player)
-		remove(player)
-		eliminated[player] = nil
-		scores[player]=nil
+		queue.leave(player)
+		PracticeArena.stop(player)
 		last[player] = nil
+		local current = round
+		local entrant = if current then current.entrants[player] else nil
+		if current and entrant then
+			entrant.left = true
+			eliminate(current, { entrant }, "Left the game")
+		end
 	end)
+
 	remote.OnServerEvent:Connect(function(player: Player, action: unknown, id: unknown)
 		local now = os.clock()
-		if now-(last[player] or -math.huge)<0.15 then return end
+		if typeof(action) ~= "string" or now - (last[player] or -math.huge) < 0.15 then return end
 		last[player] = now
-		if arena then
-			if studio and action=="Finish" and roster[player] then Match.finish()
-			elseif eliminated[player] and (action=="SpectateNext" or action=="SpectatePrevious") then
-				pickSpectatorTarget(player, if action=="SpectateNext" then 1 else -1)
+
+		if action == "LeavePractice" then
+			PracticeArena.stop(player)
+			return
+		elseif action == "SkipTutorial" then
+			Coins.completeTutorial(player)
+			return
+		elseif action == "Practice" then
+			if eligible(player) then
+				queue.leave(player)
+				PracticeArena.start(player)
 			end
 			return
 		end
+
+		local current = round
+		if current then
+			local entrant = current.entrants[player]
+			if studio and action == "Finish" and entrant and not entrant.order then
+				Match.finish()
+			elseif entrant and entrant.order and not entrant.home then
+				if action == "SpectateNext" then
+					spectate(current, player, 1)
+				elseif action == "SpectatePrevious" then
+					spectate(current, player, -1)
+				elseif action == "SpectateLeave" then
+					entrant.home = true
+					Placement.home(player)
+				end
+			end
+			return
+		end
+
 		local part = eligible(player)
 		if not part then return end
-		if action=="Join" then
-			local slot = queue.join(player,now)
+		if action == "Join" and now >= readyAt then
+			local slot = queue.join(player, now)
 			if slot then
-				move(player,zone.CFrame*CFrame.new(((slot-1)%4-1.5)*4,0,(math.floor((slot-1)/4)-1)*4))
+				move(player, zone.CFrame * CFrame.new(((slot - 1) % 4 - 1.5) * 4, 0, (math.floor((slot - 1) / 4) - 1) * 4))
 			end
-		elseif action=="Leave" and queue.contains(player) then
+		elseif action == "Leave" and queue.contains(player) then
 			queue.leave(player)
-			move(player,zone.CFrame*CFrame.new(0,0,zone.Size.Z/2+5))
-		elseif action=="Vote" and typeof(id)=="string" and #id<=32 and inside(part) then
-			queue.vote(player,id,now)
+			move(player, zone.CFrame * CFrame.new(0, 0, zone.Size.Z / 2 + 5))
+		elseif action == "Vote" and typeof(id) == "string" and #id <= 32 and inside(part) then
+			queue.vote(player, id, now)
 		end
 	end)
-	remote.Parent = root
+
+	local function updateQueue(now: number)
+		remote:SetAttribute("Variation", config.Rotation[rotation])
+		if now < readyAt then
+			remote:SetAttribute("Seconds", math.ceil(readyAt - now))
+			remote:SetAttribute("Summary", "Next round soon")
+			title.Text = "ROUND OVER\nNext match in " .. math.ceil(readyAt - now) .. "s"
+			return
+		end
+		for _, player in Players:GetPlayers() do
+			local part = eligible(player)
+			if part and inside(part) then queue.join(player, now) else queue.leave(player) end
+		end
+		local people, counts, seconds = queue.snapshot(now)
+		for _, id in maps do remote:SetAttribute(id, counts[id] or 0) end
+		local missing = minimum - #people
+		local summary = string.format("%d/%d  /  %s", #people, config.Capacity,
+			if seconds then seconds .. "s" else "Need " .. missing .. " more")
+		remote:SetAttribute("Phase", if seconds then "Countdown" else "Waiting")
+		remote:SetAttribute("Seconds", seconds)
+		remote:SetAttribute("Summary", summary)
+		title.Text = "JOIN MATCH\n" .. summary
+		if seconds ~= 0 then return end
+
+		-- No yields from the final occupancy check through commit or rollback.
+		local map = Queue.winner(maps, counts)
+		for _, player in people do queue.leave(player) end
+		remote:SetAttribute("Phase", "Initializing")
+		local ok, reason = pcall(launch, map, people)
+		local current = round
+		if not ok or not current then
+			warn("Match initialization failed", reason)
+			round = nil
+			readyAt = now + config.Intermission
+			for character in lifts do land(character) end
+			safely("practice cleanup", Practice.stop)
+			for _, player in people do safely("return", function() Placement.home(player) end) end
+			if current then safely("arena cleanup", current.arena.Destroy) end
+			remote:SetAttribute("Phase", "Intermission")
+			return
+		end
+		remote:SetAttribute("Map", map)
+		remote:SetAttribute("Seconds", config.Prepare)
+		announceCounts(current)
+		remote:SetAttribute("Phase", "Prepare")
+		title.Text = config.Names[map] .. "\nMatch in progress"
+	end
+
 	local elapsed = 0
 	Run.Heartbeat:Connect(function(dt)
 		elapsed += dt
-		if elapsed<0.1 then return end
-		local tickTime=math.min(.5,elapsed)
+		if elapsed < 0.1 then return end
+		local step = math.min(0.5, elapsed)
 		elapsed = 0
 		local now = os.clock()
-		if arena then
-			for player,character in roster do
-				local part = live(player)
-				if character~=player.Character or not part or part.Position.Y<fallThreshold then
-						eliminate(player)
-    else
-     local row=scores[player]
-     if row then
-      row.seconds+=tickTime
-      local links=workspace:FindFirstChild("CopyChaosConnections")
-      if links and links:FindFirstChild("CopyLine_"..player.UserId) and Vector3.new(part.AssemblyLinearVelocity.X,0,part.AssemblyLinearVelocity.Z).Magnitude>2 then row.linked+=tickTime end
-     end
-    end
-			end
-			for spectator in eliminated do pickSpectatorTarget(spectator, 0) end
-			if not next(roster) or now>=endsAt or not arena.Model.Parent then Match.finish() end
-			if arena then return end
-		end
-		for _,player in Players:GetPlayers() do
-			local part = eligible(player)
-			if part and inside(part) then queue.join(player,now) else queue.leave(player) end
-		end
-		local people,counts,seconds = queue.snapshot(now)
-		for _,id in maps do remote:SetAttribute(id,counts[id] or 0) end
-		local summary = string.format("%d/%d  /  %s",#people,config.Capacity,if seconds then tostring(seconds).."s" else "Need "..minimum)
-		remote:SetAttribute("Map",nil)
-		remote:SetAttribute("Phase",if seconds then "Countdown" else "Waiting")
-		remote:SetAttribute("Seconds",seconds)
-		remote:SetAttribute("Summary",summary)
-		title.Text = "JOIN MATCH\n"..summary
-		if seconds~=0 then return end
-		-- No yields from the final occupancy check through commit or rollback.
-		local id = Queue.winner(maps,counts)
-		for _,player in people do queue.leave(player) end
-		remote:SetAttribute("Phase","Initializing")
-		local ok,reason = pcall(launch,id,people)
-		if not ok then
-			table.clear(scores)
-			warn("Match initialization failed",reason)
-			for _,player in people do roster[player] = player.Character end
-			if arena then Match.finish() else
-				for _,player in people do safely(function() home(player) end) end
-			end
-			return
-		end
-		remote:SetAttribute("Map",id)
-		remote:SetAttribute("EndsAt",workspace:GetServerTimeNow()+config.Duration)
-		remote:SetAttribute("Phase","Active")
-		title.Text = config.Names[id].."\nMatch in progress"
+		if round then updateRound(round, now, step) else updateQueue(now) end
 	end)
+
+	results.Parent = root
+	notice.Parent = root
+	remote.Parent = root
+end
+
+-- Read-only snapshot for Studio tests.
+if studio then
+	function Match.inspect(): any
+		return round, readyAt
+	end
 end
 return Match

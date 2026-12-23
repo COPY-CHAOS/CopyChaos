@@ -82,6 +82,10 @@ for _,obj in {left,right,wallet} do
  gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
  resize()
 end
+local news=U.label(gui,"",0,0,420,26,17,U.cyan)
+news.Name="MatchNews"
+news.AnchorPoint=Vector2.new(.5,0)
+news.Position=UDim2.new(.5,0,0,76)
 local panels,buttons={},{}
 local active
 local function sync()
@@ -92,6 +96,13 @@ local function sync()
  for key,b in buttons do b.Visible=lobby or key=="Settings" end
  local phase=match:GetAttribute("Phase")
  local ready=phase=="Waiting" or phase=="Countdown"
+ local names=require(shared.Shared.MatchConfig).Names
+ local people=match:GetAttribute("Summary") or ""
+ news.Visible=left.Visible
+ news.Text=if phase=="Prepare" or phase=="Active" then "Match live: "..(names[match:GetAttribute("Map")] or "").."  •  "..(match:GetAttribute("Alive") or 0).." still in"
+  elseif phase=="Intermission" then "Next match opens in "..(match:GetAttribute("Seconds") or 0).."s"
+  elseif phase=="Countdown" then "Match starting!  "..people
+  else "Tap PLAY to join the next match"
  buttons.Play.Interactable=ready
  buttons.Play.Title.Text=if ready then "PLAY" else "LIVE"
  cash.Text=tostring(me:GetAttribute("Coins") or 0)
@@ -126,13 +137,25 @@ for i,key in {"Guide","Shop","Clouds","Settings","Play","Daily"} do
  buttons[key]=b
 end
 
-local guide=U.panel(gui,"Guide","How to play",510,350,close)
+local rules=require(shared.Shared.MatchConfig)
+local guide=U.panel(gui,"Guide","How to play",560,470,close)
 panels.Guide=guide
-U.label(guide,"Pick a nearby player, then tap Copy to mirror their steps and jumps. Disconnect to move freely. Try Copy Me with the Noob in solo practice.",25,46,460,108,20)
-U.label(guide,"Earn 1 point each second and 2 extra while moving as a follower. Highest score wins!",25,155,460,82,20,U.cyan)
-local hint=U.label(guide,"Daily emotes",15,232,480,40,18,U.gold)
+local function line(text,y,h,color)
+ local t=U.label(guide,text,25,y,510,h,17,color)
+ t.TextXAlignment=Enum.TextXAlignment.Left
+end
+line("COPY  Pick a nearby player and tap Copy. You mirror their steps and jumps from your own spot. Tap Disconnect to break away.",42,62)
+line("SURVIVE  Orange floor is about to drop, and red floor never comes back. Decks and bridges are only safe for "..rules.PerchLimit.." seconds.",106,62)
+line("WIN  Last player standing wins. If time runs out, everyone left shares first place.",170,44)
+local places=rules.Scoring.PlacePoints
+line("POINTS  1 per second survived, plus "..places[1].." / "..places[2].." / "..places[3].." for the top three. In Copy Challenge, moving while you copy a player adds up to "..rules.Variations.CopyChallenge.copyPointCap..". Points become XP, and placing earns coins.",216,82,U.cyan)
+U.button(guide,"Practice","PRACTICE WITH THE NOOB",120,306,320,50,U.gold,function()
+ close()
+ match:FireServer("Practice")
+end)
+local hint=U.label(guide,"Daily emotes",40,360,480,34,17,U.gold)
 for i,name in {"Wave","Cheer"} do
- local b=U.button(guide,name,name,25+(i-1)*235,277,222,50,U.green,function()
+ local b=U.button(guide,name,name,50+(i-1)*235,396,222,50,U.green,function()
   local h=me.Character and me.Character:FindFirstChildOfClass("Humanoid")
   if not h or not me:GetAttribute("Owns"..name) then return end
   local a=Instance.new("Animation")
@@ -160,7 +183,7 @@ U.icon(clouds,"Clouds",181,37,98)
 U.label(clouds,"Start west of the fountain. Land on all 20 clouds in order. Watch the moving pads at 8, 13 and 17!",20,126,420,90,20)
 local step=U.label(clouds,"",15,222,430,46,22,U.gold)
 local run=U.label(gui,"",0,0,170,32,19,U.cyan)
-run.Position=UDim2.new(.5,-85,0,78)
+run.Position=UDim2.new(.5,-85,0,102)
 local function progress()
  run.Text="Cloud Run   "..(me:GetAttribute("CloudStep") or 0).." / 20"
  run.Visible=left.Visible and me:GetAttribute("CloudStep")~=nil
@@ -262,8 +285,27 @@ me.AttributeChanged:Connect(function(k)
  elseif k=="ClaimDay" or k=="ClaimDate" or k=="Profile" then dailyState() inventory()
  elseif k=="ResultsOpen" or k=="XP" or k=="Coins" or k=="EquippedTrail" or k:sub(1,4)=="Owns" then sync() inventory() end
 end)
-match:GetAttributeChangedSignal("Phase"):Connect(sync)
+for _,name in {"Phase","Seconds","Alive","Summary"} do match:GetAttributeChangedSignal(name):Connect(sync) end
 close()
+
+-- First visit: offer the one-minute practice. Finishing or skipping it is saved.
+local welcome=U.panel(gui,"Welcome","Welcome!",500,270,function() close() match:FireServer("SkipTutorial") end)
+panels.Welcome=welcome
+U.label(welcome,"Copy other players' moves, dodge the falling floor and be the last one standing. Want to try it with the Noob first? It takes about a minute.",30,44,440,110,20)
+U.button(welcome,"Start","PRACTICE",30,176,212,58,U.green,function() close() match:FireServer("Practice") end)
+U.button(welcome,"Skip","SKIP",258,176,212,58,U.blue,function() close() match:FireServer("SkipTutorial") end)
+local offered=false
+local function offer()
+ local profile=me:GetAttribute("Profile")
+ if offered or not profile or profile=="Loading" then return end
+ if me:GetAttribute("TutorialDone") then offered=true return end
+ if not left.Visible then return end
+ offered=true
+ show("Welcome")
+end
+me:GetAttributeChangedSignal("Profile"):Connect(offer)
+me:GetAttributeChangedSignal("InCopyChaosLobby"):Connect(offer)
+offer()
 local market=workspace:WaitForChild("Lobby"):WaitForChild("EchoStage")
 for _,v in market:GetChildren() do
  if v.Name=="Gem" then

@@ -2,6 +2,7 @@
 
 return table.freeze({
 	CopyRange = 30,
+	BreakRange = 80, -- A link ends once the pair drifts this far apart.
 	MovementSampleRate = 20,
 	MaxMovementSamplesPerSecond = 30,
 	StaleMovementTimeout = 0.35,
