@@ -97,7 +97,7 @@ function PracticeArena.start(player: Player)
 		step = 0,
 		held = 0,
 		character = character,
-		recoveredAt = 0,
+		recoveredAt = os.clock(), -- Arriving counts as a move, see advance().
 	}
 	sessions[player] = session
 	player:SetAttribute("InCopyChaosLobby", false)

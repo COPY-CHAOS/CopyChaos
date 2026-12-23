@@ -113,3 +113,63 @@ Solo Studio checks covered three vote selections, launches, Noob Copy and Copy M
 - The visible Output pane contained an asset warning: `rbxassetid://203785492 failed due to: Asset type does not match requested type`. No other runtime errors were visible in the inspected pane during those launches. An earlier `Missing arena floor` startup error was fixed by accepting non-empty `HazardFloorSegments` as the active floor and including those cells in spawn validation.
 - These are partial visual/solo observations, not successful hazard-cycle or multiplayer verification. This session did not confirm a tile warning/disappearance/restoration cycle, moving-platform motion, rotor motion across a timed comparison, falling elimination, hazard reset, spectator controls, two-player copying, four-player chains, cycle rejection, lifecycle cleanup, latency/packet loss, or Sky Islands low-gravity restoration. No screenshot image files were saved from Studio. These checks remain required before merge/release.
 - A later Test > Start Server and Clients attempt launched the V4 round and displayed the Noob target, the `Tap Copy again to stop` indicator and a visible connection beam after pressing Copy. The Roblox pause roster contained only `Player1`, so this did not establish a two-client test. The session reached the Results panel showing a one-player `Player1` victory; movement synchronization and disconnect behavior were not verified in this run. Studio Output also showed the Roblox default `ChatScript` `CoreGuiChatConnections` registration error and the asset type warning above. This does not change the unverified multiplayer status.
+
+## V4 playable beta — 2026-12-23
+
+Branch `feature/v4-playable-beta`, based on `codex/v4-hazards-spectator-chains` (`cc7d046`, PR 2, open at the time).
+
+### Gaps found in the existing build and fixed
+
+| Problem | Fix |
+| --- | --- |
+| A round did not end when one player was left | Ends on the last survivor |
+| Players who went out got no results, score or reward | Everyone who took part is ranked and shown results |
+| An eliminated player who respawned could land on the live arena, frozen in the way | Bodies wait on the lobby overlook and collide with nothing |
+| Hazards existed only at the corners, so the middle was safe forever | Floor waves and ring collapse |
+| Floor cells left a 2-stud hole along the walls on two maps | Cells now divide the floor exactly |
+| The moving platform teleported riders every frame; the rotor's half-turn tween could reverse | Servo rail and steady rotation |
+| The Noob worked only in Studio, so live players could not practise | One Noob per practice session, live servers included |
+| Disconnect returned control by automatic ownership, which can choose a nearby player | Ownership goes to the player explicitly |
+| `JumpRequest` repeats while the key is held; a forged jump counter could mute a leader | One event per real takeoff, and a bounded counter |
+| Touch players could not run | RUN button |
+| One dead or leaving player could cancel a launch, and tapping PLAY could wipe the votes | Rollback and a 0.7 second grace period |
+| The Copy panel covered the player's own character | Docked left, sized to its content |
+
+### Tuning
+
+Every value is in `v4/shared/MatchConfig.luau` or `CopyConfig.luau`. Starting points: 180 second rounds (120 in Hazard Rush); floor warnings 2.2 falling to 1.5 seconds and never below 1.2, against about 0.8 seconds to walk a full cell diagonal; waves every 6 falling to 3.4 seconds dropping 7% rising to 30% of the floor; rings collapse from 40% to 90% of the round; hazard rate 0.85, 1 or 1.35 by variation. These numbers come from calculation and scripted sessions, not from groups of people playing. Expect to adjust them after a playtest.
+
+### Test evidence
+
+Real Roblox Studio 0.751 sessions with separate local clients, driven by `tests/studio`. Every check below passed on the final source (212 checks, no server or client script errors).
+
+| Spec | Clients | Checks | Covers |
+| --- | --- | --- | --- |
+| `lifecycle` | 2 | 36 | Minimum players, joining and leaving the queue, votes, ties, prepare phase, time limit, shared first place, simultaneous falls, second round, variation rotation, copy-spam farming, client teleport undone, coins paid once, shop and daily gift |
+| `copy` | 2 | 37 | Walking, running, turning, stopping, single and repeated jumps, airborne jumps, disconnecting while moving and jumping, ownership return, range break, target death, invalid requests, forged samples |
+| `chain` | 4 | 35 | Four-player chain movement and jumps, beams, follower counts, loop rejection, switching, leaving from the middle, death, spectating Next and Previous, watched player going out, respawn, a player leaving the game |
+| `solo` | 1 | 31 | First-visit offer, every practice step, falling and resetting in practice, saved completion, solo round with the Noob, perch rule, profile rules on sample records |
+| `arena`, `neon`, `sky` | 2 each | 21 each | Voted map, separate spawns, floor opening and returning, nothing solid inside gaps, corner tiles, platform and rotor motion, a real fall through dropped floor, results, gravity, cleanup |
+| `shrink` | 1 | 10 | A compressed full round: rings collapse in order, fixtures retire, the core stays playable |
+
+Bots moved the real characters and sent the real remote requests. Rounds and timers were shortened for these runs. `lune run tests/unit/run` passed 13 rule tests, `rojo build` succeeded, and the scripts in the built place were compared with `v4/` and match. luau-lsp reports no undefined names; it still lists type-inference warnings, mostly in untyped older modules.
+
+Neon City and Sky Islands were also checked by eye in Studio: warnings, open gaps, HUD, vote screen and welcome panel. Classic Arena was covered by the scripted checks only.
+
+### Not tested
+
+- **Latency and packet loss.** Local clients only. Studio's network simulation was not used.
+- **Saving across sessions.** DataStores need a published place. The transaction rules were tested on in-memory profiles; real saves, reloads and the 30 second retry were not.
+- **Phones and tablets.** The touch layout and RUN button were not seen on a device or in the emulator. Windows down to about 590 pixels high were checked.
+- **Clicking the buttons.** The scripts send the same requests the buttons send. Nobody clicked through the new menus in this session.
+- **More than four players,** sound, and frame rate on low-end devices.
+
+### Independent review
+
+A separate read-only review of validation, lifecycle and persistence found no high-severity defects. Its findings are fixed: lost rewards after a failed save, a profile stuck as unavailable, shop request flooding, missing speed checks in rounds, and missing cooldowns on practice and rejected copy requests.
+
+### Known limits
+
+- Players simulate their own characters. The server undoes impossible horizontal speed, eliminates long hovering and limits perches, but a modified client can still react to warnings perfectly.
+- The `rbxassetid://203785492` asset type warning predates this work.
+- Older sections of this file describe earlier builds and are kept as history.
