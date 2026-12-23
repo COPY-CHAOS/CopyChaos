@@ -31,6 +31,7 @@ type Session = {
 	step: number,
 	held: number,
 	character: Model,
+	recoveredAt: number,
 }
 local sessions: { [Player]: Session } = {}
 local serial = 0
@@ -96,6 +97,7 @@ function PracticeArena.start(player: Player)
 		step = 0,
 		held = 0,
 		character = character,
+		recoveredAt = 0,
 	}
 	sessions[player] = session
 	player:SetAttribute("InCopyChaosLobby", false)
@@ -121,7 +123,9 @@ local function advance(player: Player, session: Session, dt: number)
 		PracticeArena.stop(player)
 		return
 	end
-	if part.Position.Y < session.spawn.Position.Y - 14 then
+	-- The client can report its old position for a moment after the move, so count each fall once.
+	if part.Position.Y < session.spawn.Position.Y - 14 and os.clock() - session.recoveredAt > 0.6 then
+		session.recoveredAt = os.clock()
 		Copy.detach(player)
 		Placement.move(player, session.spawn)
 		player:SetAttribute("PracticeFalls", (player:GetAttribute("PracticeFalls") or 0) + 1)

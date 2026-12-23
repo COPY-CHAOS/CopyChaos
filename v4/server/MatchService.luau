@@ -32,6 +32,10 @@ type Entrant = {
 	perched: boolean,
 	perch: number,
 	airborne: number,
+	-- Last accepted position. Nil accepts the next one, for example after a server move.
+	position: Vector3?,
+	checkedAt: number,
+	travel: number,
 }
 type Round = {
 	serial: number,
@@ -269,6 +273,9 @@ local function launch(map: string, people: { Player })
 			perched = false,
 			perch = 0,
 			airborne = 0,
+			position = nil,
+			checkedAt = 0,
+			travel = config.TravelBurst,
 		}
 		current.total += 1
 		player:SetAttribute("InCopyChaosLobby", false)
@@ -316,6 +323,28 @@ local function updatePerch(current: Round, entrant: Entrant, part: BasePart, dt:
 	return remaining <= 0
 end
 
+-- Players simulate their own character, so a modified client could hop between safe cells. Spend a
+-- horizontal allowance that refills at the fastest legitimate speed, and undo moves that overdraw it.
+local function plausible(entrant: Entrant, part: BasePart, now: number): boolean
+	local previous = entrant.position
+	local position = part.Position
+	if previous then
+		local step = (position - previous) * Vector3.new(1, 0, 1)
+		local allowance = math.min(config.TravelBurst, entrant.travel + (now - entrant.checkedAt) * config.TravelSpeed)
+		entrant.travel = allowance - step.Magnitude
+		if entrant.travel < 0 then
+			entrant.travel = config.TravelBurst / 2
+			entrant.checkedAt = now
+			entrant.character:PivotTo(entrant.character:GetPivot() + (previous - position))
+			part.AssemblyLinearVelocity = Vector3.zero
+			return false
+		end
+	end
+	entrant.position = position
+	entrant.checkedAt = now
+	return true
+end
+
 local function updateCopyBonus(current: Round, entrant: Entrant, part: BasePart, dt: number)
 	if current.variation.copyPoints <= 0 then return end
 	local target, age = Copy.link(entrant.player)
@@ -343,7 +372,7 @@ local function updateRound(current: Round, now: number, dt: number)
 			end
 		elseif current.active then
 			entrant.seconds += dt
-			updateCopyBonus(current, entrant, part, dt)
+			if plausible(entrant, part, now) then updateCopyBonus(current, entrant, part, dt) end
 			if updatePerch(current, entrant, part, dt) then
 				entrant.reason = "Stayed off the floor"
 				table.insert(group, entrant)
@@ -418,10 +447,14 @@ function Match.start()
 	for _, player in Players:GetPlayers() do bind(player) end
 
 	local last: { [Player]: number } = {}
+	local practiced: { [Player]: number } = {}
+	local outside: { [Player]: number } = {} -- When a queued player was first seen off the pad.
 	Players.PlayerRemoving:Connect(function(player)
 		queue.leave(player)
 		PracticeArena.stop(player)
 		last[player] = nil
+		practiced[player] = nil
+		outside[player] = nil
 		local current = round
 		local entrant = if current then current.entrants[player] else nil
 		if current and entrant then
@@ -442,7 +475,8 @@ function Match.start()
 			Coins.completeTutorial(player)
 			return
 		elseif action == "Practice" then
-			if eligible(player) then
+			if eligible(player) and now - (practiced[player] or -math.huge) >= 3 then
+				practiced[player] = now
 				queue.leave(player)
 				PracticeArena.start(player)
 			end
@@ -472,6 +506,7 @@ function Match.start()
 		if action == "Join" and now >= readyAt then
 			local slot = queue.join(player, now)
 			if slot then
+				outside[player] = nil
 				move(player, zone.CFrame * CFrame.new(((slot - 1) % 4 - 1.5) * 4, 0, (math.floor((slot - 1) / 4) - 1) * 4))
 			end
 		elseif action == "Leave" and queue.contains(player) then
@@ -492,7 +527,17 @@ function Match.start()
 		end
 		for _, player in Players:GetPlayers() do
 			local part = eligible(player)
-			if part and inside(part) then queue.join(player, now) else queue.leave(player) end
+			if part and inside(part) then
+				outside[player] = nil
+				queue.join(player, now)
+			elseif not part then
+				queue.leave(player)
+			elseif queue.contains(player) then
+				-- Right after a server move the client can still report its old position. Dropping the
+				-- player at once would cancel the countdown and wipe everybody's votes.
+				outside[player] = outside[player] or now
+				if now - outside[player] >= config.QueueGrace then queue.leave(player) end
+			end
 		end
 		local people, counts, seconds = queue.snapshot(now)
 		for _, id in maps do remote:SetAttribute(id, counts[id] or 0) end

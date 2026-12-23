@@ -37,7 +37,7 @@ function HazardControllers.createDisappearingTiles(tiles: { BasePart }, options:
 	local warningSeconds = settings.warningSeconds or 1.6
 	local disappearedSeconds = settings.disappearedSeconds or 2.5
 	local restSeconds = settings.restSeconds or 1
-	local warningColor = settings.warningColor or Color3.fromRGB(255, 136, 45)
+	local warningColor = settings.warningColor or Color3.fromRGB(255, 78, 0)
 	local originals: { [BasePart]: { color: Color3, transparency: number, canCollide: boolean } } = {}
 	for _, tile in tiles do
 		originals[tile] = { color = tile.Color, transparency = tile.Transparency, canCollide = tile.CanCollide }

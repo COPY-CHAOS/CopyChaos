@@ -24,15 +24,23 @@ T.run(function()
 	T.check("round card is shown", T.wait(2, function() return T.bot(one, "shown", "Match/RoundCard") end))
 	local round = Match.inspect()
 
-	one.Character:PivotTo(CFrame.new(round.entrants[one].spawn.Position - Vector3.new(0, 60, 0)))
+	T.place(one, CFrame.new(round.entrants[one].spawn.Position - Vector3.new(0, 60, 0)))
 	T.check("falling before GO puts you back on your pad", T.wait(2, function()
 		return T.root(one).Position.Y > round.entrants[one].spawn.Position.Y and not one:GetAttribute("Eliminated")
 	end))
 	T.phase("Active", 6)
 	T.act(one, "Join") T.act(one, "Practice") T.act(one, "SpectateLeave")
 	T.check("lobby actions do nothing mid-round", one:GetAttribute("MatchId") ~= nil and not one:GetAttribute("Practicing") and not one:GetAttribute("InCopyChaosLobby"))
-	T.bot(one, "raw", 5000001, "Copy", two.UserId)
 	T.check("game HUD is visible in play", T.bot(one, "shown", "CopyChaosHUD/CopyPanel") and T.bot(one, "shown", "Match/Clock"))
+	-- A modified client hopping across the map is put back; ordinary running is not.
+	local from = T.root(one).Position
+	T.bot(one, "hop", Vector3.new(if from.X > 0 then -48 else 48, 0, 0))
+	task.wait(0.5)
+	T.check("a client-side teleport is undone", (T.root(one).Position - from).Magnitude < 12, (T.root(one).Position - from).Magnitude)
+	from = T.root(two).Position
+	T.bot(two, "run", true) T.bot(two, "move", Vector3.new(0, 0, if from.Z > 0 then -1 else 1)) task.wait(1)
+	T.bot(two, "move", Vector3.zero) T.bot(two, "run", false)
+	T.check("running at full speed is left alone", math.abs(T.root(two).Position.Z - from.Z) > 17, math.abs(T.root(two).Position.Z - from.Z))
 	-- Hold both on solid cells until time runs out.
 	local function dodge()
 		local folder = round.arena.Model:FindFirstChild("HazardFloorSegments")
@@ -44,7 +52,7 @@ T.run(function()
 					and (cell:GetAttribute("Falling") or not cell.CanCollide) then
 					for _, other in folder:GetChildren() do
 						if other.Name == "FloorCell" and other.CanCollide and not other:GetAttribute("Falling") then
-							player.Character:PivotTo(CFrame.new(other.Position + Vector3.yAxis * (other.Size.Y / 2 + 4)))
+							T.place(player, CFrame.new(other.Position + Vector3.yAxis * (other.Size.Y / 2 + 4)))
 							break
 						end
 					end
@@ -52,7 +60,7 @@ T.run(function()
 			end
 		end
 	end
-	T.wait(18, function() dodge() return match:GetAttribute("Phase") ~= "Active" end)
+	T.wait(20, function() dodge() return match:GetAttribute("Phase") ~= "Active" end)
 	T.check("the time limit ends the round", match:GetAttribute("Phase") == "Intermission")
 	task.wait(0.4)
 	local first, second = T.bot(one, "results"), T.bot(two, "results")
@@ -75,7 +83,8 @@ T.run(function()
 	T.bot(one, "copy", "Copy", two.UserId) task.wait(1.7)
 	T.bot(two, "move", Vector3.new(0, 0, 1)) task.wait(1) T.bot(two, "move", Vector3.new(0, 0, -1)) task.wait(1) T.bot(two, "move", Vector3.zero)
 	T.check("moving while copying earns Copy Challenge time", round.entrants[one].copySeconds > 1 and round.entrants[two].copySeconds == 0, round.entrants[one].copySeconds)
-	for _, player in players do player.Character:PivotTo(CFrame.new(player.Character:GetPivot().Position + Vector3.new(0, -70, 0))) end
+	for _, player in players do T.root(player):SetNetworkOwner(nil) end -- Same step, whatever the ping.
+	for _, player in players do T.place(player, CFrame.new(player.Character:GetPivot().Position + Vector3.new(0, -70, 0))) end
 	T.check("everyone out ends the round", T.phase("Intermission", 3))
 	task.wait(0.4)
 	first = T.bot(one, "results")

@@ -47,6 +47,7 @@ return table.freeze({
 
 	-- Round lifecycle, in seconds.
 	Countdown = 30,
+	QueueGrace = 0.7, -- Time off the queue pad before a player loses their place.
 	Prepare = 6,
 	Intermission = 8,
 
@@ -55,6 +56,9 @@ return table.freeze({
 	PerchLimit = 8, -- Time allowed on decks, bridges, crates and the moving platform.
 	PerchWarning = 5, -- Remaining seconds at which the HUD starts warning.
 	AirborneLimit = 6, -- Longer than any legitimate jump, including Sky Islands.
+	-- Horizontal speed a round allows, with room for running, rotor pushes and lag. Faster is moved back.
+	TravelSpeed = 38,
+	TravelBurst = 26,
 	SkyLift = 0.53, -- Share of gravity cancelled in Sky Islands.
 
 	Maps = { "Arena", "NeonCity", "SkyIslands" },
@@ -108,6 +112,9 @@ return table.freeze({
 		CopyPointsPerCoin = 4,
 		ScorePerXP = 3,
 	},
+
+	-- Lobby parkour. The full amount is paid once per UTC day.
+	CloudRun = { Coins = 100, XP = 25, RepeatCoins = 10, RepeatXP = 5 },
 
 	-- Seven-day daily gift track.
 	Rewards = {

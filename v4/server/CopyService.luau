@@ -35,6 +35,7 @@ type PlayerState = {
 	lastRequestId: number,
 	lastSyncAt: number,
 	lastDisconnectAckAt: number,
+	lastRejectAt: number,
 	windowStartedAt: number,
 	samplesInWindow: number,
 	connections: { RBXScriptConnection },
@@ -275,18 +276,26 @@ local function validateCopyRequest(follower: Player, targetUserId: any): (Target
 	return candidate, nil
 end
 
+-- Malformed requests never come from the real client, so answering a few of them is enough.
+local function rejectMalformed(player: Player, state: PlayerState, requestId: number, reason: string)
+	local now = os.clock()
+	if now - state.lastRejectAt < 0.25 then return end
+	state.lastRejectAt = now
+	sendState(player, requestId, false, reason)
+end
+
 local function onAction(player: Player, requestId: any, action: any, requestedTargetUserId: any)
 	local state = states[player]
 	if not state then return end
 	if not isPositiveInteger(requestId) or requestId <= state.lastRequestId then return end
 	state.lastRequestId = requestId
 	if action ~= "CopyMe" and action ~= "Copy" and action ~= "Disconnect" and action ~= "Sync" then
-		sendState(player, requestId, false, "Invalid action.")
+		rejectMalformed(player, state, requestId, "Invalid action.")
 		return
 	end
 	if action == "Sync" then
 		if requestedTargetUserId ~= nil then
-			sendState(player, requestId, false, "Invalid sync request.")
+			rejectMalformed(player, state, requestId, "Invalid sync request.")
 			return
 		end
 		local now = os.clock()
@@ -297,7 +306,7 @@ local function onAction(player: Player, requestId: any, action: any, requestedTa
 	end
 	if action == "Disconnect" then
 		if requestedTargetUserId ~= nil then
-			sendState(player, requestId, false, "Invalid disconnect request.")
+			rejectMalformed(player, state, requestId, "Invalid disconnect request.")
 			return
 		end
 		local hadTarget = state.target ~= nil or leads[player] ~= nil
@@ -589,6 +598,7 @@ local function bindPlayer(player: Player)
 		lastRequestId = 0,
 		lastSyncAt = -math.huge,
 		lastDisconnectAckAt = -math.huge,
+		lastRejectAt = -math.huge,
 		windowStartedAt = os.clock(),
 		samplesInWindow = 0,
 		connections = {},

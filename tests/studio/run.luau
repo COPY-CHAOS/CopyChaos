@@ -8,12 +8,16 @@ local process = require("@lune/process")
 local serde = require("@lune/serde")
 
 local SPECS: { [string]: { players: number, config: { [string]: string }, file: string?, map: string? } } = {
-	lifecycle = { players = 2, config = { StudioMinimum = "2", Countdown = "4", Prepare = "3", Intermission = "2", duration = "12", MinimumSeconds = "5" } },
+	lifecycle = { players = 2, config = { StudioMinimum = "2", Countdown = "4", Prepare = "3", Intermission = "2", duration = "14", MinimumSeconds = "5" } },
 	neon = { players = 2, file = "maps", map = "NeonCity", config = { StudioMinimum = "2", Countdown = "3", Prepare = "2", Intermission = "2" } },
 	sky = { players = 2, file = "maps", map = "SkyIslands", config = { StudioMinimum = "2", Countdown = "3", Prepare = "2", Intermission = "2" } },
 	arena = { players = 2, file = "maps", map = "Arena", config = { StudioMinimum = "2", Countdown = "3", Prepare = "2", Intermission = "2" } },
 	copy = { players = 2, config = { StudioMinimum = "2", Countdown = "3", Prepare = "600", Intermission = "2" } },
 	chain = { players = 4, config = { StudioMinimum = "4", Countdown = "3", Prepare = "600", Intermission = "2" } },
+	looksky = { players = 1, file = "look", map = "SkyIslands", config = { Countdown = "3", Prepare = "3", ShrinkFrom = "0.05", duration = "110" } },
+	lookneon = { players = 1, file = "look", map = "NeonCity", config = { Countdown = "3", Prepare = "3", ShrinkFrom = "0.05", duration = "110" } },
+	lookarena = { players = 1, file = "look", map = "Arena", config = { Countdown = "3", Prepare = "3", ShrinkFrom = "0.05", duration = "110" } },
+	shrink = { players = 1, config = { Countdown = "3", Prepare = "3", Intermission = "2", duration = "40", ShrinkFrom = "0.05", ShrinkTo = "0.7", ShrinkWarning = "1.5" } },
 	solo = { players = 1, config = { Countdown = "3", Prepare = "3", Intermission = "2" } },
 }
 
@@ -45,7 +49,7 @@ local function runSpec(name: string)
 	fs.writeFile(script, table.concat({
 		"local config=game.ReplicatedStorage.CopyChaos.Shared.MatchConfig",
 		"local source=config.Source",
-		"local function patch(key,value) local n source,n=source:gsub('(\\n\\t'..key..' = )[^,\\n]+','%1'..value,1) assert(n==1,'no config key '..key) end",
+		"local function patch(key,value) local n source,n=source:gsub('(\\n\\t+'..key..' = )[^,\\n]+','%1'..value,1) assert(n==1,'no config key '..key) end",
 		table.concat(patches, "\n"),
 		"config.Source=source",
 		"local function add(class,name,parent,source) local s=Instance.new(class) s.Name=name s.Source=source s.Parent=parent end",

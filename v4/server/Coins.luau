@@ -10,7 +10,7 @@ local active=0
 local memory=Run:IsStudio() and game.PlaceId==0
 local storeName=if Run:IsStudio() then "CopyTheMove_Profile_v4_Studio" else "CopyTheMove_Profile_v4"
 local function fresh()
- return {balance=0,xp=0,day=0,lastDay=-1,trails={},emotes={},equipped="",receipts={},tutorial=false}
+ return {balance=0,xp=0,day=0,lastDay=-1,trails={},emotes={},equipped="",receipts={},tutorial=false,cloudDay=-1}
 end
 -- Older or partly damaged records gain missing fields. Existing values are never replaced.
 local function repair(data)
@@ -56,6 +56,13 @@ local function process(data,action,key,today,amount,xp)
   if table.find(data.receipts,key) then return "Paid" end
   table.insert(data.receipts,key)
   if #data.receipts>64 then table.remove(data.receipts,1) end
+  if amount==nil then
+   -- Cloud Run: full reward once per UTC day, so rounds stay the main way to earn.
+   local run=config.CloudRun
+   local first=data.cloudDay<today
+   data.cloudDay=math.max(data.cloudDay,today)
+   amount,xp=if first then run.Coins else run.RepeatCoins,if first then run.XP else run.RepeatXP
+  end
   data.balance+=math.max(0,amount)
   data.xp+=math.max(0,xp)
  elseif action=="Tutorial" then
@@ -97,10 +104,18 @@ local function enqueue(p: Player,action: string,key: string?,amount: number?,xp:
    else
     warn("Profile transaction unavailable",job[1],data)
     if p.Parent==Players then p:SetAttribute("Profile","Unavailable") end
-    -- Nothing was written, so the stored record is intact. Keep trying to read it.
-    if job[1]=="Open" then
+    -- Earned rewards are submitted again: receipts stop one from paying twice, even if an attempt that
+    -- reported an error was in fact saved. Anything else only needs the profile to be read again.
+    if job[1]=="Award" or job[1]=="Tutorial" then table.insert(a.owed,job) end
+    if not a.retry then
+     a.retry=true
      task.delay(30,function()
-      if accounts[p]==a and not a.data then enqueue(p,"Open") end
+      a.retry=false
+      if accounts[p]~=a then return end
+      local owed=a.owed
+      a.owed={}
+      if #owed==0 then enqueue(p,"Open") end
+      for _,late in owed do enqueue(p,table.unpack(late,1,4)) end
      end)
     end
    end
@@ -117,7 +132,7 @@ local function enqueue(p: Player,action: string,key: string?,amount: number?,xp:
 end
 local function open(p)
  if accounts[p] then return end
- accounts[p]={jobs={},last={},time=-10}
+ accounts[p]={jobs={},last={},time=-10,owed={},retry=false,shopped=0,shopWindow=0}
  p:SetAttribute("Profile","Loading")
  enqueue(p,"Open")
 end
@@ -136,6 +151,15 @@ function Coins.start()
    if a.data and a.data.lastDay>=math.floor(os.time()/86400) then remote:FireClient(p,"Already claimed") return end
    enqueue(p,"Claim")
   elseif type(key)=="string" and table.find({"Lagoon","Sunset","Orchid","Aurora"},key) then
+   -- Refuse what cannot succeed without spending a DataStore request on it.
+   local data=a.data
+   if data and not data.trails[key] then
+    if key=="Aurora" then remote:FireClient(p,"Unlock on day 4") return end
+    if data.balance<100 then remote:FireClient(p,"Earn 100 coins first") return end
+   end
+   if os.clock()-a.shopWindow>60 then a.shopWindow,a.shopped=os.clock(),0 end
+   a.shopped+=1
+   if a.shopped>12 then remote:FireClient(p,"Please try again in a minute") return end
    enqueue(p,"Shop",key,if a.data and a.data.equipped==key then 0 else 1)
   end
  end)
@@ -151,7 +175,7 @@ end
 function Coins.award(p,kind,receipt,amount,xp)
  local a=accounts[p]
  if not a or p.Parent~=Players or receipt%1~=0 or receipt<=(a.last[kind] or 0) then return false end
- if kind=="Parkour" then amount,xp=100,25 elseif kind~="Round" then return false end
+ if kind=="Parkour" then amount,xp=nil,nil elseif kind~="Round" then return false end
  a.last[kind]=receipt
  local ticket=session..kind..receipt
  if kind=="Round" then p:SetAttribute("RoundReceipt","Pending") end

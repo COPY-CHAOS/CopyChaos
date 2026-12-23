@@ -44,14 +44,16 @@ local cardTitle=U.label(card,"",10,5,500,40,27,U.gold)
 local cardRule=U.label(card,"",16,44,488,68,19)
 
 -- Clock, survivors and event feed
-local clock=U.label(gui,"",5,0,142,35,23,U.gold)
+local backing=U.box(gui,0,0,184,64,U.ink,14)
+backing.Name="Backing"
+backing.BackgroundTransparency=.3
+local clock=U.label(gui,"",5,0,220,38,29,U.gold)
 clock.Name="Clock"
-local alive=U.label(gui,"",5,0,142,24,16,U.cyan)
+local alive=U.label(gui,"",5,0,220,24,17,U.cyan)
 alive.Name="Alive"
 local feed=U.label(gui,"",0,0,250,64,15)
 feed.Name="Feed"
 feed.TextYAlignment=Enum.TextYAlignment.Top
-for _,item in {clock,alive,feed} do item.TextXAlignment=Enum.TextXAlignment.Left end
 local alarm=U.label(gui,"",0,0,520,44,30,Color3.fromRGB(255,120,70))
 alarm.Name="Alarm"
 alarm.AnchorPoint=Vector2.new(.5,.5)
@@ -208,12 +210,16 @@ local function resize()
  cardScale.Scale=narrow
  coachScale.Scale=narrow
  spectatorScale.Scale=math.min(1,(size.X-20)/420,size.Y/420)
- -- The Copy panel owns the top left on phones.
+ -- Top centre, except on phones where the Copy panel is up there.
  local small=compact()
- local x=if small then UDim.new(.62,0) else UDim.new(0,8)
- clock.Position=UDim2.new(x,UDim.new(0,if small then 0 else 4))
- alive.Position=UDim2.new(x,UDim.new(0,if small then 30 else 38))
- feed.Position=UDim2.new(x,UDim.new(0,if small then 56 else 70))
+ for item,y in {[clock]=if small then 0 else 2,[alive]=if small then 32 else 38,[feed]=if small then 56 else 64} do
+  item.AnchorPoint=Vector2.new(if small then 0 else .5,0)
+  item.Position=UDim2.new(if small then .56 else .5,0,0,y)
+  item.TextXAlignment=if small then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center
+ end
+ backing.AnchorPoint=Vector2.new(if small then 0 else .5,0)
+ backing.Position=UDim2.new(if small then .56 else .5,if small then -10 else 0,0,0)
+ backing.Size=UDim2.fromOffset(if small then 150 else 184,if small then 58 else 64)
  card.Position=UDim2.new(.5,0,1,if small then -14 else -70)
  coach.Position=UDim2.new(.5,0,1,if small then -10 else -40)
 end
@@ -247,6 +253,7 @@ local function render()
  end
  clock.Visible=active and not results.Visible
  alive.Visible=clock.Visible
+ backing.Visible=clock.Visible
  feed.Visible=clock.Visible
  alive.Text=(m:GetAttribute("Alive") or 0).." of "..(m:GetAttribute("Total") or 0).." left"
  finish.Visible=active and not out and Run:IsStudio()

@@ -55,6 +55,13 @@ function Test.bot(player, command, ...)
 	return result
 end
 function Test.root(player) return player.Character and player.Character:FindFirstChild("HumanoidRootPart") end
+-- A server-side move, which the round must not mistake for a speeding client.
+function Test.place(player, frame)
+	local round = require(game.ServerScriptService.CopyChaos.MatchService).inspect()
+	local entrant = round and round.entrants[player]
+	if entrant then entrant.position = nil end
+	player.Character:PivotTo(frame)
+end
 function Test.match() return ReplicatedStorage.CopyChaos:WaitForChild("MatchAction") end
 function Test.phase(name, timeout)
 	return Test.wait(timeout or 15, function() return Test.match():GetAttribute("Phase") == name end)

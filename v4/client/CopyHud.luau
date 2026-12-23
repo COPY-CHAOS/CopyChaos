@@ -154,15 +154,23 @@ function CopyHud.mount(playerGui: PlayerGui): Hud
 	noticeLabel.Size = UDim2.new(1, -24, 0, 18)
 
 	-- Keep the lower corners available for the touch stick and jump.
+	local rowCount = 0
+	local touch = game:GetService("UserInputService")
 	local function fit()
 		local camera = workspace.CurrentCamera
 		if not camera then return end
 		local size = camera.ViewportSize
 		local small = size.Y < 510
+		-- Docked on the left so it never hides your own character or the floor ahead. Tablets keep
+		-- it at the top, clear of the touch stick.
+		local docked = not small and not touch.TouchEnabled
+		local visibleRows = math.clamp(rowCount, 1, 3)
+		local tall = 200 + visibleRows * 43
+		limits.MaxSize = Vector2.new(if docked then 280 else 340, 340)
 		compact.Scale = if small then math.clamp((size.Y-142)/204,0.82,0.95) else 1
-		panel.AnchorPoint = Vector2.new(if small then 0 else 0.5,0)
-		panel.Position = if small then UDim2.fromOffset(6,4) else UDim2.new(0.5,0,0,12)
-		panel.Size = UDim2.new(1,-24,0,if small then 204 else 320)
+		panel.AnchorPoint = if small then Vector2.zero elseif docked then Vector2.new(0,0.5) else Vector2.new(0.5,0)
+		panel.Position = if small then UDim2.fromOffset(6,4) elseif docked then UDim2.new(0,10,0.6,0) else UDim2.new(0.5,0,0,64)
+		panel.Size = UDim2.new(1,-24,0,if small then 204 else tall)
 		title.Visible = not small
 		targetLabel.Position = UDim2.fromOffset(12,if small then 1 else 42)
 		targetLabel.Size = UDim2.new(1,if small then -108 else -24,0,24)
@@ -177,9 +185,11 @@ function CopyHud.mount(playerGui: PlayerGui): Hud
 		clearButton.Position = UDim2.new(1,-12,0,if small then 68 else 132)
 		clearButton.Size = UDim2.fromOffset(58,if small then 33 else 30)
 		list.Position = UDim2.fromOffset(12,if small then 101 else 164)
-		list.Size = UDim2.new(1,-24,0,if small then 82 else 126)
+		list.Size = UDim2.new(1,-24,0,if small then 82 else visibleRows * 43)
 		emptyLabel.Position = UDim2.fromOffset(12,if small then 106 else 169)
-		noticeLabel.Position = UDim2.fromOffset(12,if small then 184 else 294)
+		noticeLabel.Position = UDim2.fromOffset(12,if small then 184 else tall - 34)
+		noticeLabel.Size = UDim2.new(1,-24,0,if small then 18 else 30)
+		noticeLabel.TextWrapped = not small
 	end
 	-- Keyboards run with Shift. Touch players get a toggle beside the jump button.
 	local input = game:GetService("UserInputService")
@@ -260,6 +270,10 @@ function CopyHud.mount(playerGui: PlayerGui): Hud
 			row.BackgroundColor3 = if player == selected then SELECTED_COLOR else ROW_COLOR
 		end
 
+		if #nearby ~= rowCount then
+			rowCount = #nearby
+			fit()
+		end
 		for player, row in rows do
 			if row and not present[player] then
 				row:Destroy()

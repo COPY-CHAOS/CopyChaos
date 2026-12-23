@@ -187,7 +187,7 @@ run.Position=UDim2.new(.5,-85,0,102)
 local function progress()
  run.Text="Cloud Run   "..(me:GetAttribute("CloudStep") or 0).." / 20"
  run.Visible=left.Visible and me:GetAttribute("CloudStep")~=nil
- step.Text=(me:GetAttribute("CloudStep") or 0).." / 20    •    100 coins + 25 XP"
+ step.Text=(me:GetAttribute("CloudStep") or 0).." / 20    •    100 coins once a day, then 10"
 end
 progress()
 left:GetPropertyChangedSignal("Visible"):Connect(progress)

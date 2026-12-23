@@ -31,8 +31,9 @@ type Cell = {
 }
 type Overlay = { part: BasePart, transparency: number, missing: number }
 
-local WARNING_COLOR = Color3.fromRGB(255, 136, 45)
-local COLLAPSE_COLOR = Color3.fromRGB(255, 62, 70)
+-- Darker than they look on screen: Neon with bloom shifts a plain orange to yellow.
+local WARNING_COLOR = Color3.fromRGB(255, 78, 0)
+local COLLAPSE_COLOR = Color3.fromRGB(255, 12, 24)
 local CAP_COLOR = Color3.fromRGB(9, 11, 33)
 
 -- Thin, walk-through decoration (spawn pads, centre markings) would make a gap look solid.

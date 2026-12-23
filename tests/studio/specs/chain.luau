@@ -8,8 +8,8 @@ T.run(function()
 	if not T.check("round prepares with four players", T.launch(players, "NeonCity")) then return end
 	task.wait(1)
 	local origin = workspace.NeonCity.SpawnPoints.Spawn01.CFrame
-	local function place() for i, player in players do player.Character:PivotTo(origin + Vector3.new(8 - i * 7, 4, -10)) end task.wait(0.6) end
-	local function link(from, to) T.bot(from, "copy", "Copy", to.UserId) return T.wait(2, function() return Copy.link(from) == to end) end
+	local function place() for i, player in players do T.place(player, origin + Vector3.new(8 - i * 7, 4, -10)) end task.wait(0.6) end
+	local function link(from, to) task.wait(0.2) T.bot(from, "copy", "Copy", to.UserId) return T.wait(2, function() return Copy.link(from) == to end) end
 	place()
 	T.check("A copies B", link(a, b)) T.check("B copies C", link(b, c)) T.check("C copies D", link(c, d))
 	local beams = workspace.CopyChaosConnections

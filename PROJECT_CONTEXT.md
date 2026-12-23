@@ -57,14 +57,36 @@ Test responsiveness and animations with two Studio clients before relying on cha
 - Current `main` contains the movement-copying branch through merge commit `1d035e5`; the documentation follow-up is `2badb8d`. GitHub confirmed `origin/main` equals local `main`, and the repository visibility is private. Movement-copy behavior has not passed multiplayer Studio verification; manual tests are deferred until after two further implementation tasks.
 - **Task 4 — Movement-copying implementation** is on `codex/movement-copying`, based on `c6e1286`. The server validates links, rejects cycles, copies server-received world direction and walk/run mode without teleporting, handles stale input, and clears links on character lifecycle changes. The client suppresses movement while following and restores controls immediately on Disconnect. The HUD supports copy/switch/disconnect and follower counts; a colored beam links each follower to its direct target. Jump review found that an airborne follower could retain a jump ID and execute it much later because the client retransmitted that ID indefinitely. The fix separates the monotonic jump counter from a three-sample jump event, consumes the edge at first observation even if airborne, rejects stale event sequence gaps, and enforces a 0.2-second server cooldown. A disconnect acknowledgement watermark race was also fixed. The final source builds with Rojo and passed independent code review. A prior fresh Studio launch opened the server but did not launch client windows. All jump and movement-copy scenarios remain unverified in multiplayer.
 
-## V4 world and progression
+## V4 playable beta (current)
 
-The separate `v4.project.json` entry point keeps the V3 place snapshot and all matchmaking, movement, shop and course code together under `v4/`. Edit this source when working on V4. Existing V3 meshes and the additional icons are listed in `v4/harbor-credits.json` and `v4/credits.json`. No downloaded scripts are required.
+The owner approved competitive scoring, hazards, round variations and progression for V4 on 2026-12-23, which replaces the earlier prototype-only limits for this version. Out of scope: V5 environments, paid products, new maps.
 
-Worlds builds the marina and the two arena templates on startup. MatchService uses MatchQueue and ArenaTemplateService for all three maps. Sky Islands applies character-local lift and removes it on cleanup. Movement input and the copy graph still use the original controllers. The server awards points for active time and extra points for moving as a follower. Top scores share first place. A minimum of three points earns ten coins, plus 25 for first, and every three points earns one XP. A level spans 500 XP.
+`v4.project.json` is a self-contained project under `v4/`. It uses the hazard fixtures in `src/arena/templates/`.
 
-Coins serializes wallet, inventory and reward writes through UpdateAsync. Claims use the server UTC day, proceed in order even after missed days and cycle after day seven. Wave and Cheer are in Guide, Aurora is in Shop. Studio on an unpublished file uses session memory. Published Studio tests use a separate datastore suffix. Never use a production datastore for test grants.
+| Module (`v4/server/`) | Responsibility |
+| --- | --- |
+| `MatchService` | Round lifecycle: Waiting, Countdown, Prepare, Active, Intermission. All state for a round is one `Round` record. Elimination, perch rule, movement plausibility, results, `MatchAction` requests. |
+| `ArenaTemplateService` | Creates an arena session: splits the floor into cells, places the fixtures, restores Classic Arena afterwards. |
+| `FloorHazard`, `FloorPlan` | Floor waves and ring collapse. `FloorPlan` is pure and unit tested: a dropped cell always keeps a safe neighbour. |
+| `HazardControllers` | Corner tiles, moving platform (servo rail), rotor. |
+| `Scoring` | Pure placement, score and reward rules. Unit tested. |
+| `CopyService` | The only copying system: validation, copy graph, follower movement, beams, Copy Me. |
+| `Placement` | Moves players between lobby, arena and the spectator overlook. |
+| `Practice`, `PracticeArena` | The Noob, and the private guided practice platform. |
+| `Coins` | Profiles: coins, XP, trails, emotes, daily gifts, tutorial completion. |
+| `MatchQueue`, `QueueZone`, `LobbyService`, `Course`, `Worlds` | Queue and vote, launch pad, lobby, Cloud Run, generated maps. |
 
-## V4 hazard and spectator integration status
+Client scripts only present state and send requests. `Match` owns the round HUD, `CopyController` and `CopyHud` the copy controls, `LobbyMenu` the lobby, `Feedback` sounds and banners.
 
-The active V4 arena session reuses the hazard fixtures authored in `src/arena/templates/ChaosRing.model.json` and `FracturedSky.model.json`. `ArenaTemplateService` populates the empty `Hazards` folders generated for Neon City and Sky Islands and attaches fixtures to Classic Arena. At round start it replaces each active solid floor collider with same-material segmented floor cells, leaves four corner cells and a 3×3 moving-platform gap unsupported, and places the existing moving platform, disappearing tiles and rotor against the actual map floor. The source Classic Arena floor is restored at session cleanup; cloned maps and their segment cells are destroyed. Falling checks use a threshold relative to the active arena floor. Eliminated players remain detached from Copy, excluded from scores/rewards and can cycle through survivors using spectator controls. Existing V4 CopyService chain resolution and cycle rejection are preserved. The updated Studio build loaded Classic Arena and Neon City in solo sessions; Classic showed the rotor, one corner notch, the HUD and Noob Copy/Copy Me responses. Hazard timing, falling/elimination, spectator behavior, Sky Islands and all multiplayer behaviors still need verification. The prior continuous-floor defect led to the segmented floor change, and the updated code has not yet been tested in a two-client or four-client session. See `DEVELOPMENT.md` for exact evidence and limitations.
+### Design decisions
+
+- **Last player standing wins.** Survivors at the time limit share first place. Players who go out in the same server step share a place.
+- **The floor decides rounds.** The four corner tiles alone never reached players who stayed in the middle, so floor cells now drop everywhere and the arena shrinks to a core.
+- **Perches are temporary.** Neon City decks and Sky Islands bridges would otherwise be permanent safe spots. Map geometry is unchanged.
+- **No points for copying as such.** The old bonus paid for any time spent linked. Copy Challenge pays only for moving while linked to another player for at least 1.5 seconds, up to 40 points.
+- **Cloud Run pays 100 coins once per UTC day, then 10.** It used to out-earn playing rounds.
+- **Copied movement uses each follower's own body.** Nothing teleports to a target. A jump received in the air is dropped, never saved.
+
+### Data rules
+
+Every write is an `UpdateAsync` on the stored value, so a failed load can never overwrite a profile with defaults. Rewards carry a receipt and are retried every 30 seconds while the player stays, without paying twice. Unpublished Studio files use memory only, and published Studio sessions use a separate `_Studio` store. Never use the production store for test grants.

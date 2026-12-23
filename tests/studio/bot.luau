@@ -39,6 +39,7 @@ local commands = {
 	move = function(value) direction = value end,
 	run = function(value) me:SetAttribute("Running", value) end,
 	jump = function() human().Jump = true end,
+	hop = function(offset) me.Character:PivotTo(me.Character:GetPivot() + offset) end,
 	reset = function() human().Health = 0 end,
 	state = function() return lastState end,
 	results = function() local value = lastResults lastResults = nil return value end,

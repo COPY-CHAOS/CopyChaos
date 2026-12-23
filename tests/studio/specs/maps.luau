@@ -52,7 +52,7 @@ T.run(function()
 					for _, cell in cells do
 						if cell.Name == "FloorCell" and cell.CanCollide and not cell:GetAttribute("Falling")
 							and (cell.Position - part.Position).Magnitude < 40 then
-							player.Character:PivotTo(CFrame.new(cell.Position + Vector3.yAxis * (cell.Size.Y / 2 + 4)))
+							T.place(player, CFrame.new(cell.Position + Vector3.yAxis * (cell.Size.Y / 2 + 4)))
 							break
 						end
 					end
@@ -73,7 +73,7 @@ T.run(function()
 			return nil
 		end)
 		if check("a warning shows before a drop", falling ~= nil) then
-			one.Character:PivotTo(CFrame.new(falling.Position + Vector3.yAxis * (falling.Size.Y / 2 + 4)))
+			T.place(one, CFrame.new(falling.Position + Vector3.yAxis * (falling.Size.Y / 2 + 4)))
 			check("standing on dropped floor ends in elimination", T.wait(8, function() return one:GetAttribute("Eliminated") or one:GetAttribute("InCopyChaosLobby") end))
 		end
 		check("last survivor ends the round", T.phase("Intermission", 4))
