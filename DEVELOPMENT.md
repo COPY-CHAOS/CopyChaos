@@ -190,7 +190,29 @@ A controlled comparison found the cause. The same avatar run by the server moved
 
 Roblox Studio 0.751.0.7511608.
 
-ALL_RESULTS
+The latest run of every spec passed on the final game code: 469 checks in 19 specs, with no server or client script errors. The lifecycle spec first failed intermittently because of the test, not the game: idle bots were caught by a floor wave or carried off by the rotor, and the limit for an undone teleport ignored one server step. Those runs were traced, the test corrected, and it then passed twice normally and once with lag.
+
+| Spec | Clients | Checks |
+| --- | --- | --- |
+| `lifecycle` | 2 | 38 |
+| `copy` | 2 | 37 |
+| `chain` | 4 | 35 |
+| `solo` | 1 | 31 |
+| `arena` | 2 | 21 |
+| `neon` | 2 | 21 |
+| `sky` | 2 | 21 |
+| `shrink` | 1 | 10 |
+| `saving` | 2 | 17 |
+| `taps` | 1 | 37 |
+| `clicks` | 2 | 21 |
+| `speed` | 2 | 8 |
+| `phone` | 1 | 17 |
+| `bigphone` | 1 | 17 |
+| `tablet` | 1 | 17 |
+| `copylag` | 2 | 37 |
+| `chainlag` | 4 | 35 |
+| `lifecyclelag` | 2 | 38 |
+| `fullround` | 4 | 11 |
 
 What each new spec covers:
 

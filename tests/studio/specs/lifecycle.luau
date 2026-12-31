@@ -34,9 +34,20 @@ T.run(function()
 	T.check("game HUD is visible in play", T.bot(one, "shown", "CopyChaosHUD/CopyPanel") and T.bot(one, "shown", "Match/Clock"))
 	-- A modified client hopping across the map is put back; ordinary running is not.
 	local from = T.root(one).Position
-	T.bot(one, "hop", Vector3.new(if from.X > 0 then -48 else 48, 0, 0))
+	-- A hop may be caught halfway, so what is left of it is at most the lag allowance plus one server step.
+	local rules = require(game.ReplicatedStorage.CopyChaos.Shared.MatchConfig)
+	local side = if from.X > 0 then -1 else 1
+	T.bot(one, "hop", Vector3.new(48 * side, 0, 0))
 	task.wait(0.5)
-	T.check("a client-side teleport is undone", (T.root(one).Position - from).Magnitude < 26, (T.root(one).Position - from).Magnitude)
+	local gained = (T.root(one).Position - from).Magnitude
+	T.check("a client-side teleport is cut off", gained < rules.TravelBurst + rules.TravelSpeed * 0.15, gained)
+	from = T.root(one).Position
+	local began = os.clock()
+	for index = 1, 5 do T.bot(one, "hop", Vector3.new(0, 0, if index % 2 == 0 then 48 else -48)) task.wait(0.15) end
+	task.wait(0.3)
+	gained = (T.root(one).Position - from).Magnitude
+	T.check("repeated hops stay within the speed limit", gained < rules.TravelBurst + rules.TravelSpeed * (os.clock() - began), gained)
+	T.check("and do not put an honest player out", one:GetAttribute("Eliminated") == nil)
 	from = T.root(two).Position
 	T.bot(two, "run", true) T.bot(two, "move", Vector3.new(0, 0, if from.Z > 0 then -1 else 1)) task.wait(1)
 	T.bot(two, "move", Vector3.zero) T.bot(two, "run", false)
