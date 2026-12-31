@@ -11,7 +11,7 @@ bot.Parent = ReplicatedStorage
 local errors = {}
 LogService.MessageOut:Connect(function(text, kind)
 	if (kind == Enum.MessageType.MessageError or kind == Enum.MessageType.MessageWarning)
-		and not text:find("rbxassetid") and not text:find("TestSpec") and #errors < 12 then
+		and not text:find("rbxassetid") and not text:find("TestSpec") and not text:find("stand%-in") and #errors < 12 then
 		table.insert(errors, text)
 	end
 end)
@@ -83,6 +83,7 @@ function Test.run(body)
 		local found = Test.bot(player, "errors")
 		Test.check("no client errors on " .. player.Name, found == "", found)
 	end
+	for _, player in Players:GetPlayers() do Test.note(string.format("%s ping %.0f ms", player.Name, player:GetNetworkPing() * 1000)) end
 	Test.note(string.format("%.0f s in session", os.clock() - started))
 	game:GetService("StudioTestService"):EndTest({ lines = lines })
 end

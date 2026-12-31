@@ -165,7 +165,16 @@ function Coins.start()
  end)
  remote.Parent=root
  Players.PlayerAdded:Connect(open)
- Players.PlayerRemoving:Connect(function(p) accounts[p]=nil end)
+ Players.PlayerRemoving:Connect(function(p)
+  local a=accounts[p]
+  if a then
+   -- Last chance to save rewards that were waiting for a retry. The job outlives the player.
+   local owed=a.owed
+   a.owed={}
+   for _,late in owed do enqueue(p,table.unpack(late,1,4)) end
+  end
+  accounts[p]=nil
+ end)
  for _,p in Players:GetPlayers() do open(p) end
  game:BindToClose(function()
   local limit=os.clock()+25

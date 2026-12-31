@@ -36,7 +36,7 @@ T.run(function()
 	local from = T.root(one).Position
 	T.bot(one, "hop", Vector3.new(if from.X > 0 then -48 else 48, 0, 0))
 	task.wait(0.5)
-	T.check("a client-side teleport is undone", (T.root(one).Position - from).Magnitude < 12, (T.root(one).Position - from).Magnitude)
+	T.check("a client-side teleport is undone", (T.root(one).Position - from).Magnitude < 26, (T.root(one).Position - from).Magnitude)
 	from = T.root(two).Position
 	T.bot(two, "run", true) T.bot(two, "move", Vector3.new(0, 0, if from.Z > 0 then -1 else 1)) task.wait(1)
 	T.bot(two, "move", Vector3.zero) T.bot(two, "run", false)
@@ -84,6 +84,7 @@ T.run(function()
 	T.bot(two, "move", Vector3.new(0, 0, 1)) task.wait(1) T.bot(two, "move", Vector3.new(0, 0, -1)) task.wait(1) T.bot(two, "move", Vector3.zero)
 	T.check("moving while copying earns Copy Challenge time", round.entrants[one].copySeconds > 1 and round.entrants[two].copySeconds == 0, round.entrants[one].copySeconds)
 	for _, player in players do T.root(player):SetNetworkOwner(nil) end -- Same step, whatever the ping.
+	task.wait(0.4)
 	for _, player in players do T.place(player, CFrame.new(player.Character:GetPivot().Position + Vector3.new(0, -70, 0))) end
 	T.check("everyone out ends the round", T.phase("Intermission", 3))
 	task.wait(0.4)

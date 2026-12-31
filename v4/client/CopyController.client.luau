@@ -96,11 +96,39 @@ local function inPlay(): boolean
 	return localPlayer:GetAttribute("InCopyChaosLobby") ~= true and localPlayer:GetAttribute("Eliminated") ~= true
 end
 
+-- Roblox's control script sends the player's input to the character every frame, including "stand still".
+-- While the server drives a follower, those calls overwrite about one physics step in five and make the
+-- follower visibly slower than the player they copy. So the script keeps running, and keeps track of held
+-- keys and the touch stick, but its output is dropped until the link ends. Breaking away is then instant.
+local controls: any = nil
+local sendInput: any = nil
+local function dropInput() end
+local function holdControls(held: boolean)
+	if not controls then return end
+	if sendInput then
+		controls.moveFunction = if held then dropInput else sendInput
+	elseif held then
+		controls:Disable() -- A future control script without moveFunction. Held keys need a second press.
+	else
+		controls:Enable()
+	end
+end
+task.spawn(function()
+	local module = localPlayer:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule", 15)
+	if not module or not module:IsA("ModuleScript") then return end
+	local ok, result = pcall(function() return (require(module) :: any):GetControls() end)
+	if not ok or type(result) ~= "table" then return end
+	controls = result
+	if type(result.moveFunction) == "function" then sendInput = result.moveFunction end
+	holdControls(movementLocked)
+end)
+
 local function setMovementLocked(locked: boolean)
 	if movementLocked == locked then
 		return
 	end
 	movementLocked = locked
+	holdControls(locked)
 	if locked then
 		ContextActionService:BindActionAtPriority(
 			COPY_LOCK_ACTION,
@@ -109,10 +137,6 @@ local function setMovementLocked(locked: boolean)
 			end,
 			false,
 			COPY_LOCK_PRIORITY,
-			Enum.PlayerActions.CharacterForward,
-			Enum.PlayerActions.CharacterBackward,
-			Enum.PlayerActions.CharacterLeft,
-			Enum.PlayerActions.CharacterRight,
 			Enum.PlayerActions.CharacterJump
 		)
 	else

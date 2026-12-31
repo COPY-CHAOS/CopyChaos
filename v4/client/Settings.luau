@@ -102,14 +102,14 @@ return function(gui,close)
    refresh()
   else
    local modes={"Auto","High","Low"}
-   local b=U.button(r,key,"",402,5,126,35,U.blue,function()
+   local b=U.button(r,key,"",402,1,126,43,U.blue,function()
     local v=me:GetAttribute(key)
     if i>=7 then set(key,modes[(table.find(modes,v) or 1)%3+1])
     elseif key=="HideUI" then close() set(key,true)
     else set(key,not v) end
    end)
-   local text=U.label(b,"",0,0,126,35,19)
-   local knob=U.box(b,0,4,27,27,Color3.new(1,1,1),15)
+   local text=U.label(b,"",0,0,126,43,19)
+   local knob=U.box(b,0,8,27,27,Color3.new(1,1,1),15)
    local function refresh()
     local v=me:GetAttribute(key)
     knob.Visible=i<7
@@ -120,7 +120,7 @@ return function(gui,close)
      text.Text=if v then "ON" else "OFF"
      text.Position=UDim2.fromOffset(if v then -14 else 14,0)
      U.tween(b,{BackgroundColor3=if v then U.green else U.red})
-     U.tween(knob,{Position=UDim2.fromOffset(if v then 95 else 4,4)})
+     U.tween(knob,{Position=UDim2.fromOffset(if v then 95 else 4,8)})
     end
    end
    me:GetAttributeChangedSignal(key):Connect(refresh)

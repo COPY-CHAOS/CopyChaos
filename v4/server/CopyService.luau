@@ -468,7 +468,7 @@ local function applyMovement(humanoid: Humanoid, state: Playback, leader: Target
 	end
 end
 
-local function onHeartbeat()
+local function onStep()
 	local now = os.clock()
 	for follower, state in states do
 		if not state.target then continue end
@@ -698,7 +698,8 @@ function CopyService.start()
 	Players.PlayerAdded:Connect(bindPlayer)
 	Players.PlayerRemoving:Connect(unbindPlayer)
 	for _, player in Players:GetPlayers() do bindPlayer(player) end
-	RunService.Heartbeat:Connect(onHeartbeat)
+	-- Just before physics, so nothing that arrives from a client in between can replace the copied input.
+	RunService.PreSimulation:Connect(onStep)
 end
 
 return CopyService

@@ -70,8 +70,8 @@ U.stroke(coach,U.cyan,2)
 local coachScale=Instance.new("UIScale",coach)
 local coachStep=U.label(coach,"",14,4,380,30,18,U.gold)
 coachStep.TextXAlignment=Enum.TextXAlignment.Left
-local coachText=U.label(coach,"",14,34,532,74,19)
-local coachExit=U.button(coach,"LeavePractice","LEAVE",436,6,114,32,U.red,function() m:FireServer("LeavePractice") end)
+local coachText=U.label(coach,"",14,46,532,64,19)
+local coachExit=U.button(coach,"LeavePractice","LEAVE",424,5,126,42,U.red,function() m:FireServer("LeavePractice") end)
 local lessons={
  "Your target is the Noob. Tap Copy: you will mirror its steps and jumps from where you stand.",
  "You are copying! Tap Copy again to disconnect and take back control.",
@@ -221,6 +221,7 @@ local function resize()
  backing.Position=UDim2.new(if small then .56 else .5,if small then -10 else 0,0,0)
  backing.Size=UDim2.fromOffset(if small then 150 else 184,if small then 58 else 64)
  card.Position=UDim2.new(.5,0,1,if small then -14 else -70)
+ finish.Position=if small then UDim2.new(1,-115,0,2) else UDim2.new(1,-115,.52,0)
  coach.Position=UDim2.new(.5,0,1,if small then -10 else -40)
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)

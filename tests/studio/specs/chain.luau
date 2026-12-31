@@ -27,7 +27,7 @@ T.run(function()
 		T.bot(leader, "move", direction) task.wait(0.8) T.bot(leader, "move", Vector3.zero) task.wait(0.45)
 		local lead = T.root(leader).Position - starts[leader]
 		for _, player in followers do
-			if ((T.root(player).Position - starts[player]) - lead).Magnitude > 5 then return false, player.Name end
+			if ((T.root(player).Position - starts[player]) - lead).Magnitude > 3.5 then return false, player.Name end
 		end
 		return lead.Magnitude > 6, lead.Magnitude
 	end

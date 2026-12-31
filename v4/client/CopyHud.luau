@@ -212,7 +212,8 @@ function CopyHud.mount(playerGui: PlayerGui): Hud
 		local camera = workspace.CurrentCamera
 		local small = camera ~= nil and math.min(camera.ViewportSize.X, camera.ViewportSize.Y) <= 500
 		runButton.Size = if small then UDim2.fromOffset(66, 56) else UDim2.fromOffset(92, 72)
-		runButton.Position = if small then UDim2.new(1, -105, 1, -26) else UDim2.new(1, -185, 1, -110)
+		-- Directly above the jump button, clear of anything centred at the bottom.
+		runButton.Position = if small then UDim2.new(1, -27, 1, -100) else UDim2.new(1, -64, 1, -222)
 	end
 
 	local observeViewport = require(script.Parent.ObserveViewport)
