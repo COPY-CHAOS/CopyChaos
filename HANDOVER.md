@@ -4,9 +4,9 @@ Updated 2026-12-23. Start here for V4. The original prototype handover is kept b
 
 ## Current state
 
-- Branch: `feature/v4-playable-beta`, based on PR 2's branch `codex/v4-hazards-spectator-chains`. PR 2 should merge first.
+- PR 2 and PR 3 are merged, so `main` holds the V4 beta. Release readiness work is on `feature/v4-release-readiness`.
 - Playable file: `CopyTheMove_V4_Studio.rbxl`, built from `v4.project.json`.
-- What works and what was tested: [DEVELOPMENT.md](DEVELOPMENT.md#v4-playable-beta--2026-12-23). Rules and module map: [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md#v4-playable-beta-current).
+- What works and what was tested: [DEVELOPMENT.md](DEVELOPMENT.md#release-readiness--2026-12-31). Rules and module map: [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md#v4-playable-beta-current).
 - `AGENTS.md` still describes the prototype-only scope. The owner approved the V4 scope on 2026-12-23; its security, Luau, git and testing rules still apply.
 
 ## Open and play
@@ -22,11 +22,17 @@ Updated 2026-12-23. Start here for V4. The original prototype handover is kept b
 3. Run the tests listed in the README before pushing. `tests/studio/specs/` holds one file per scenario. Timers are shortened only in the opened test copy.
 4. `lune run tests/studio/run lookarena` (or `lookneon`, `looksky`) holds a map on screen for about a minute so you can look at it.
 
-## Recommended next work
+## Private test: the last step before a public beta
 
-1. Playtest with 4 to 8 people and tune `MatchConfig.Floor`.
-2. Publish to a **private** test experience with a 12-player limit. Check saving across rejoins, and play on a phone.
-3. Repeat the copy checks with Studio's network simulation at about 100 to 200 ms and 2 to 5% loss.
+Publishing is the owner's decision and needs their Roblox account.
+
+1. Open `CopyTheMove_V4_Studio.rbxl` in Studio and choose **File > Publish to Roblox As**. Create a new experience and keep it **private**.
+2. In Creator Hub, set the place's maximum players to **12** and enable phone and tablet.
+3. Give your testers access, then join from the Roblox app, not from Studio. Studio uses a separate save store.
+4. **Saving:** earn coins, collect the daily gift, buy and wear a trail, leave, wait half a minute and rejoin. Everything should still be there, and the welcome panel should not return.
+5. **Phone:** play a whole round. Try RUN, Copy, Disconnect while holding the stick, and spectating.
+6. **Group:** play five or more rounds with 4 to 8 people. Note who goes out before 30 seconds, whether rounds reach the shrinking stage, and what people misunderstand.
+7. Tune `v4/shared/MatchConfig.luau`: `Floor.ShareStart` and `ShareEnd` for difficulty, `ShrinkFrom` for length, `WarningStart` and `WarningEnd` for fairness.
 
 ---
 

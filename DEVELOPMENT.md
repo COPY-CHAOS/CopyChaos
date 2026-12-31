@@ -158,11 +158,7 @@ Neon City and Sky Islands were also checked by eye in Studio: warnings, open gap
 
 ### Not tested
 
-- **Latency and packet loss.** Local clients only. Studio's network simulation was not used.
-- **Saving across sessions.** DataStores need a published place. The transaction rules were tested on in-memory profiles; real saves, reloads and the 30 second retry were not.
-- **Phones and tablets.** The touch layout and RUN button were not seen on a device or in the emulator. Windows down to about 590 pixels high were checked.
-- **Clicking the buttons.** The scripts send the same requests the buttons send. Nobody clicked through the new menus in this session.
-- **More than four players,** sound, and frame rate on low-end devices.
+See the release readiness section below, which covered most of the gaps this first round of testing left.
 
 ### Independent review
 
@@ -173,3 +169,47 @@ A separate read-only review of validation, lifecycle and persistence found no hi
 - Players simulate their own characters. The server undoes impossible horizontal speed, eliminates long hovering and limits perches, but a modified client can still react to warnings perfectly.
 - The `rbxassetid://203785492` asset type warning predates this work.
 - Older sections of this file describe earlier builds and are kept as history.
+
+## Release readiness — 2026-12-31
+
+PR 2 and PR 3 are merged. This work is on `feature/v4-release-readiness`, based on `main`.
+
+### Followers were slower than their leader
+
+Copied players moved about 5 studs per second slower than the player they copied (11 against 16 walking, 20 against 24 running), on an idle server at 60 frames per second. Earlier specs allowed enough difference to miss it.
+
+A controlled comparison found the cause. The same avatar run by the server moved at exactly 16, and so did a follower whose client controls were off. With controls on, Roblox's control script told the character to stand still every frame, and that replaced the copied movement in about one physics step in five. `CopyController` now drops that output while a link lasts, but lets the script keep tracking keys and the touch stick, so a direction held through Disconnect works immediately. The `speed` spec now requires both speeds to match within 8%.
+
+### Also fixed
+
+- A reward still waiting to be saved when its player left was lost. It is now saved on leaving.
+- On phones, the RUN button covered the practice Leave button, and Settings switches were 19 pixels tall.
+- Studio showed a lighting migration dialog to everyone opening the file. The project now states the mode Studio was choosing.
+
+### Evidence
+
+Roblox Studio 0.751.0.7511608.
+
+ALL_RESULTS
+
+What each new spec covers:
+
+| Spec | Covers |
+| --- | --- |
+| `copylag`, `chainlag`, `lifecyclelag` | The copy, chain and lifecycle checks with 30 ms delay and up to 10 ms jitter in each direction and 0.5% loss, the most Studio will simulate. Measured ping was about 72 ms, against 0 to 1 ms without it. |
+| `saving` | The real profile code against a stand-in DataStore: failed loads, failed saves, saves whose reply is lost, purchases, daily gift, leaving while a reward is owed |
+| `phone`, `bigphone`, `tablet` | iPhone 7, iPhone 16 Pro Max and iPad 9 simulation: every screen checked for overlapping, off-screen or tiny buttons |
+| `taps` | A phone player taps every main button through practice, shop, daily gift, settings, voting, a round and Play Again |
+| `clicks` | Two desktop players with real mouse and keyboard input |
+| `speed` | Follower speed against leader speed |
+| `fullround` | One full-length round at the shipped tuning, played by four self-steering clients with 0.25 to 0.55 second reactions |
+
+Two full-length rounds at the shipped tuning gave a decided round (players out at 98, 114 and 163 seconds) and a time-limit round (one out at 83 seconds, three sharing first place). The slowest server frame was 154 ms.
+
+### Still needs people or a published place
+
+- Saving and reloading through Roblox's real DataStores.
+- A real phone: comfort, frame rate, sound.
+- Whether it is fun and fair for a group. Self-steering clients show that rounds last and end, not how they feel.
+- More than four players at once. This PC does not have the memory for more clients.
+- Heavier packet loss than 0.5%.

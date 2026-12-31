@@ -9,7 +9,7 @@ local serde = require("@lune/serde")
 local task = require("@lune/task")
 
 local SPECS: { [string]: { players: number, config: { [string]: string }, file: string?, map: string?, edits: { { string } }?, lag: boolean?, device: string? } } = {
-	lifecycle = { players = 2, config = { StudioMinimum = "2", Countdown = "4", Prepare = "3", Intermission = "2", duration = "14", MinimumSeconds = "5" } },
+	lifecycle = { players = 2, config = { StudioMinimum = "2", Countdown = "4", Prepare = "3", Intermission = "2", duration = "14", MinimumSeconds = "5", FirstWave = "60" } },
 	neon = { players = 2, file = "maps", map = "NeonCity", config = { StudioMinimum = "2", Countdown = "3", Prepare = "2", Intermission = "2" } },
 	sky = { players = 2, file = "maps", map = "SkyIslands", config = { StudioMinimum = "2", Countdown = "3", Prepare = "2", Intermission = "2" } },
 	arena = { players = 2, file = "maps", map = "Arena", config = { StudioMinimum = "2", Countdown = "3", Prepare = "2", Intermission = "2" } },
@@ -22,7 +22,7 @@ local SPECS: { [string]: { players: number, config: { [string]: string }, file: 
 	-- The same checks over a simulated mobile-like connection.
 	copylag = { players = 2, file = "copy", lag = true, config = { StudioMinimum = "2", Countdown = "3", Prepare = "600", Intermission = "2" } },
 	chainlag = { players = 4, file = "chain", lag = true, config = { StudioMinimum = "4", Countdown = "3", Prepare = "600", Intermission = "2" } },
-	lifecyclelag = { players = 2, file = "lifecycle", lag = true, config = { StudioMinimum = "2", Countdown = "4", Prepare = "3", Intermission = "2", duration = "14", MinimumSeconds = "5" } },
+	lifecyclelag = { players = 2, file = "lifecycle", lag = true, config = { StudioMinimum = "2", Countdown = "4", Prepare = "3", Intermission = "2", duration = "14", MinimumSeconds = "5", FirstWave = "60" } },
 	-- Layout on simulated devices.
 	phone = { players = 1, file = "layout", device = "iphone_7", config = { Countdown = "9", Prepare = "9", Intermission = "2" } },
 	bigphone = { players = 1, file = "layout", device = "iphone_16_pro_max", config = { Countdown = "9", Prepare = "9", Intermission = "2" } },
