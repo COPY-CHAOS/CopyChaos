@@ -110,7 +110,9 @@ Rounds rotate through Standard Survival, Copy Challenge (slower hazards), Standa
 ```powershell
 rokit install
 lune run tests/unit/run
-lune run tests/studio/run lifecycle solo copy chain shrink arena neon sky
+lune run tests/studio/run lifecycle copy chain solo arena neon sky shrink saving taps clicks speed
+lune run tests/studio/run phone bigphone tablet copylag chainlag lifecyclelag
+lune run tests/studio/run fullround
 ```
 
-The first is instant. The second opens real Roblox Studio sessions with one, two or four clients, one after another, and takes about ten minutes. Leave Studio alone while it runs. See [DEVELOPMENT.md](DEVELOPMENT.md#v4-playable-beta--2026-12-23) for results and [HANDOVER.md](HANDOVER.md) to continue development.
+The first is instant. The others open real Roblox Studio sessions with one, two or four clients, one after another: about 11, 7 and 5 minutes. Leave Studio closed while they run. The lag specs change your Studio network simulation settings and put them back at the end; if a run is interrupted, the next run restores them first. See [DEVELOPMENT.md](DEVELOPMENT.md#v4-playable-beta--2026-12-23) for results and [HANDOVER.md](HANDOVER.md) to continue development.

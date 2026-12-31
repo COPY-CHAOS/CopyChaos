@@ -34,13 +34,27 @@ T.run(function()
 	T.check("game HUD is visible in play", T.bot(one, "shown", "CopyChaosHUD/CopyPanel") and T.bot(one, "shown", "Match/Clock"))
 	-- A modified client hopping across the map is put back; ordinary running is not.
 	local from = T.root(one).Position
-	T.bot(one, "hop", Vector3.new(if from.X > 0 then -48 else 48, 0, 0))
+	-- A hop may be caught halfway, so what is left of it is at most the lag allowance plus one server step.
+	local rules = require(game.ReplicatedStorage.CopyChaos.Shared.MatchConfig)
+	local side = if from.X > 0 then -1 else 1
+	T.bot(one, "hop", Vector3.new(48 * side, 0, 0))
 	task.wait(0.5)
-	T.check("a client-side teleport is undone", (T.root(one).Position - from).Magnitude < 12, (T.root(one).Position - from).Magnitude)
+	local gained = (T.root(one).Position - from).Magnitude
+	T.check("a client-side teleport is cut off", gained < rules.TravelBurst + rules.TravelSpeed * 0.15, gained)
+	from = T.root(one).Position
+	local began = os.clock()
+	for index = 1, 5 do T.bot(one, "hop", Vector3.new(0, 0, if index % 2 == 0 then 48 else -48)) task.wait(0.15) end
+	task.wait(0.3)
+	gained = (T.root(one).Position - from).Magnitude
+	T.check("repeated hops stay within the speed limit", gained < rules.TravelBurst + rules.TravelSpeed * (os.clock() - began), gained)
+	T.check("and do not put an honest player out", one:GetAttribute("Eliminated") == nil)
 	from = T.root(two).Position
 	T.bot(two, "run", true) T.bot(two, "move", Vector3.new(0, 0, if from.Z > 0 then -1 else 1)) task.wait(1)
 	T.bot(two, "move", Vector3.zero) T.bot(two, "run", false)
 	T.check("running at full speed is left alone", math.abs(T.root(two).Position.Z - from.Z) > 17, math.abs(T.root(two).Position.Z - from.Z))
+	-- Back to their pads. Standing still in the rotor's path means being scooped up and, after eight
+	-- seconds of riding it, being put out for staying off the floor.
+	for _, player in players do T.place(player, round.entrants[player].spawn + Vector3.new(0, 4, 0)) end
 	-- Hold both on solid cells until time runs out.
 	local function dodge()
 		local folder = round.arena.Model:FindFirstChild("HazardFloorSegments")
@@ -60,12 +74,28 @@ T.run(function()
 			end
 		end
 	end
-	T.wait(20, function() dodge() return match:GetAttribute("Phase") ~= "Active" end)
+	local lastSeen = {}
+	local centre = round.arena.Model.Platform.Position
+	T.wait(20, function()
+		for _, player in players do
+			local entrant = round.entrants[player]
+			local part = T.root(player)
+			if entrant and not entrant.order and part then
+				local ray = RaycastParams.new()
+				ray.RespectCanCollide = true
+				ray.FilterDescendantsInstances = { one.Character, two.Character }
+				local under = workspace:Raycast(part.Position, -Vector3.yAxis * 8, ray)
+				lastSeen[player] = `{part.Position - centre} on {if under then under.Instance.Name else "nothing"}`
+			end
+		end
+		dodge()
+		return match:GetAttribute("Phase") ~= "Active" end)
 	T.check("the time limit ends the round", match:GetAttribute("Phase") == "Intermission")
 	task.wait(0.4)
 	local first, second = T.bot(one, "results"), T.bot(two, "results")
 	local rows = first and first.rows or {}
-	T.check("survivors at time-up share first place", #rows == 2 and rows[1].place == 1 and rows[2].place == 1 and rows[1].winner and rows[2].winner)
+	T.check("survivors at time-up share first place", #rows == 2 and rows[1].place == 1 and rows[2].place == 1 and rows[1].winner and rows[2].winner,
+		`{map}: P1 {round.entrants[one].reason} at {round.entrants[one].seconds} s, P2 {round.entrants[two].reason} at {round.entrants[two].seconds} s, last seen {lastSeen[one]} and {lastSeen[two]}`)
 	T.check("results panel is shown", T.bot(one, "shown", "Match/Results"))
 	T.check("coins match the results exactly once", first and second and T.wait(3, function() return one:GetAttribute("Coins") == rows[1].coins and two:GetAttribute("Coins") == rows[1].coins end),
 		`{one:GetAttribute("Coins")} vs {rows[1] and rows[1].coins}`)
@@ -84,11 +114,13 @@ T.run(function()
 	T.bot(two, "move", Vector3.new(0, 0, 1)) task.wait(1) T.bot(two, "move", Vector3.new(0, 0, -1)) task.wait(1) T.bot(two, "move", Vector3.zero)
 	T.check("moving while copying earns Copy Challenge time", round.entrants[one].copySeconds > 1 and round.entrants[two].copySeconds == 0, round.entrants[one].copySeconds)
 	for _, player in players do T.root(player):SetNetworkOwner(nil) end -- Same step, whatever the ping.
+	task.wait(0.4)
 	for _, player in players do T.place(player, CFrame.new(player.Character:GetPivot().Position + Vector3.new(0, -70, 0))) end
 	T.check("everyone out ends the round", T.phase("Intermission", 3))
 	task.wait(0.4)
 	first = T.bot(one, "results")
-	T.check("falling together is a draw", first and first.rows[1].place == 1 and first.rows[2].place == 1 and not first.rows[1].survived)
+	T.check("falling together is a draw", first and first.rows[1].place == 1 and first.rows[2].place == 1 and not first.rows[1].survived,
+		first and `{first.rows[1].place} {first.rows[2].place} {round.entrants[one].reason} {round.entrants[two].reason}`)
 	T.check("a draw pays no placement coins", first and first.rows[1].placePoints == 0)
 	T.check("no payment under the minimum survival time", T.wait(1, function() return one:GetAttribute("Coins") ~= coins end) == (first.rows[1].coins > 0))
 
