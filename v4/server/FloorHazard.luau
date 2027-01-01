@@ -205,6 +205,48 @@ function FloorHazard.new(arena: Model, grid: Grid, tuning: any, rate: number, ra
 		return started
 	end
 
+	-- Warns the solid cell under a point. Used by lightning: one targeted cell, one escape myth.
+	function controller.warnAt(point: Vector3, elapsed: number, lead: number, goneFor: number): boolean
+		for _, cell in cells do
+			local offset = cell.part.CFrame:PointToObjectSpace(point)
+			if math.abs(offset.X) <= cell.part.Size.X / 2 and math.abs(offset.Z) <= cell.part.Size.Z / 2 then
+				if cell.status ~= "solid" then return false end
+				warn(cell, elapsed, lead, goneFor, false)
+				return true
+			end
+		end
+		return false
+	end
+
+	-- Permanently warns every solid cell in the outermost remaining solid ring.
+	-- Returns true when at least one cell was warned. Used by Lava Surge and Sudden Death.
+	function controller.collapseOuterRing(elapsed: number, warnSeconds: number): boolean
+		local outermost: number? = nil
+		for _, cell in cells do
+			if cell.status == "solid" and (outermost == nil or cell.ring < outermost) then outermost = cell.ring end
+		end
+		if outermost == nil then return false end
+		local warned = false
+		for _, cell in cells do
+			if cell.status == "solid" and cell.ring == outermost then
+				warn(cell, elapsed, warnSeconds, 0, true)
+				warned = true
+			end
+		end
+		return warned
+	end
+
+	-- A random solid cell's surface position, for spawning pickup rings. Nil when nothing is solid.
+	function controller.randomSolidPosition(random: Random): Vector3?
+		local solid: { Part } = {}
+		for _, cell in cells do
+			if cell.status == "solid" then table.insert(solid, cell.part) end
+		end
+		if #solid == 0 then return nil end
+		local pick = solid[random:NextInteger(1, #solid)]
+		return pick.Position + Vector3.yAxis * (pick.Size.Y / 2)
+	end
+
 	function controller.isFloor(part: Instance): boolean
 		return part.Parent == grid.folder
 	end

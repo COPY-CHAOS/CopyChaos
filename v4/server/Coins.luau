@@ -184,7 +184,7 @@ end
 function Coins.award(p,kind,receipt,amount,xp)
  local a=accounts[p]
  if not a or p.Parent~=Players or receipt%1~=0 or receipt<=(a.last[kind] or 0) then return false end
- if kind=="Parkour" then amount,xp=nil,nil elseif kind~="Round" then return false end
+ if kind=="Parkour" then amount,xp=nil,nil elseif kind~="Round" and kind~="CoinRing" then return false end
  a.last[kind]=receipt
  local ticket=session..kind..receipt
  if kind=="Round" then p:SetAttribute("RoundReceipt","Pending") end

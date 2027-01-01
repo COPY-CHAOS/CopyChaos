@@ -3,18 +3,25 @@ local player = game:GetService("Players").LocalPlayer
 local gui = player:WaitForChild("PlayerGui")
 local root = game:GetService("ReplicatedStorage"):WaitForChild("CopyChaos")
 local match = root:WaitForChild("MatchAction") :: RemoteEvent
+local soundBank = require(root.Shared.SoundBank)
 
 local tween = game:GetService("TweenService")
 local debris = game:GetService("Debris")
 local audio = game:GetService("SoundService")
-local function note(pitch: number, music: boolean?)
+local function note(pitch: number, music: boolean?, key: string?)
 	local gain = player:GetAttribute(if music then "MusicVolume" else "SFXVolume") or 0.25
 	if gain<=0 then return end
 	local sound = Instance.new("Sound")
 	sound.Name = if music then "GardenNote" else "Cue"
-	sound.SoundId = "rbxasset://sounds/volume_slider.ogg"
+	if key then
+		local id, speed = soundBank.resolve(key, music)
+		sound.SoundId = id
+		sound.PlaybackSpeed = speed*pitch
+	else
+		sound.SoundId = "rbxasset://sounds/volume_slider.ogg"
+		sound.PlaybackSpeed = pitch
+	end
 	sound.Volume = gain*(if music then 0.18 else 0.38)
-	sound.PlaybackSpeed = pitch
 	if music then
 		local echo = Instance.new("EchoSoundEffect")
 		echo.Delay = 0.32
@@ -26,31 +33,43 @@ local function note(pitch: number, music: boolean?)
 	sound:Play()
 	debris:AddItem(sound,3)
 end
+local themeId, themeSpeed = soundBank.ambience()
+local hasTheme = soundBank.LobbyTheme ~= nil and soundBank.LobbyTheme.id ~= nil
 local wind = Instance.new("Sound")
-wind.Name = "SkyWind"
-wind.SoundId = "rbxasset://sounds/action_falling.ogg"
+wind.Name = "LobbyAmbience"
+wind.SoundId = themeId
 wind.Looped = true
-wind.PlaybackSpeed = 0.68
+wind.PlaybackSpeed = themeSpeed
 wind.Parent = audio
 local function ambience()
 	local here = player:GetAttribute("InCopyChaosLobby")==true
-	wind.Volume = (player:GetAttribute("SFXVolume") or 0.5)*0.055
-	wind.Playing = here and wind.Volume>0
+	if hasTheme then
+		local gain = player:GetAttribute("MusicVolume") or 0.25
+		wind.Volume = gain*0.5
+		wind.Playing = here and gain>0
+	else
+		wind.Volume = (player:GetAttribute("SFXVolume") or 0.5)*0.055
+		wind.Playing = here and wind.Volume>0
+	end
 end
 player:GetAttributeChangedSignal("SFXVolume"):Connect(ambience)
+player:GetAttributeChangedSignal("MusicVolume"):Connect(ambience)
 player:GetAttributeChangedSignal("InCopyChaosLobby"):Connect(ambience)
 ambience()
-task.spawn(function()
-	local melody = {0,7,12,0,9,7,4,0,-3,4,9,0,7,2,0,0}
-	while gui.Parent do
-		for i,semitones in melody do
-			if player:GetAttribute("InCopyChaosLobby") and (semitones~=0 or i==1) then
-				note(0.55*2^(semitones/12),true)
+if not hasTheme then
+	-- Chiptune fallback while no theme asset is uploaded.
+	task.spawn(function()
+		local melody = {0,7,12,0,9,7,4,0,-3,4,9,0,7,2,0,0}
+		while gui.Parent do
+			for i,semitones in melody do
+				if player:GetAttribute("InCopyChaosLobby") and (semitones~=0 or i==1) then
+					note(0.55*2^(semitones/12),true)
+				end
+				task.wait(0.82)
 			end
-			task.wait(0.82)
 		end
-	end
-end)
+	end)
+end
 
 local function reduced(): boolean return player:GetAttribute("ReducedFX")==true end
 local function attach(button: Instance)
@@ -67,7 +86,7 @@ local function attach(button: Instance)
 	button.MouseButton1Up:Connect(function() resize(1) end)
 	button.Activated:Connect(function()
 		resize(1)
-		note(1.1)
+		note(1.1,false,"UiClick")
 	end)
 end
 gui.DescendantAdded:Connect(attach)
@@ -137,9 +156,9 @@ match:GetAttributeChangedSignal("Seconds"):Connect(function()
 	if not n or n<=0 or n>3 then return end
 	if match:GetAttribute("Phase")=="Prepare" and player:GetAttribute("MatchId") and not player:GetAttribute("Practicing") then
 		show(tostring(n))
-		note(1.5-n*0.2)
+		note(1.5-n*0.2,false,"Countdown")
 	elseif player:GetAttribute("Queued") then
-		note(1.5-n*0.2)
+		note(1.5-n*0.2,false,"Countdown")
 		if n==1 and not reduced() then
 			tween:Create(wash,TweenInfo.new(0.85),{BackgroundTransparency=0.45}):Play()
 			task.delay(1.1,function() tween:Create(wash,TweenInfo.new(0.3),{BackgroundTransparency=1}):Play() end)
@@ -147,10 +166,10 @@ match:GetAttributeChangedSignal("Seconds"):Connect(function()
 	end
 end)
 player:GetAttributeChangedSignal("Vote"):Connect(function()
-	if player:GetAttribute("Vote") then note(1.45) end
+	if player:GetAttribute("Vote") then note(1.45,false,"UiClick") end
 end)
 player:GetAttributeChangedSignal("Queued"):Connect(function()
-	if player:GetAttribute("Queued") then note(0.85) end
+	if player:GetAttribute("Queued") then note(0.85,false,"UiClick") end
 end)
 local balance = player:GetAttribute("Coins") or 0
 player:GetAttributeChangedSignal("Coins"):Connect(function()
@@ -158,8 +177,8 @@ player:GetAttributeChangedSignal("Coins"):Connect(function()
 	balance = player:GetAttribute("Coins") or 0
 	if balance>previous then
 		burst(Color3.fromRGB(255,173,59))
-		note(1.3)
-		task.delay(0.13,function() note(1.7) end)
+		note(1,false,"Coin")
+		task.delay(0.13,function() note(1.15,false,"Coin") end)
 	end
 end)
 local function playing(): boolean
@@ -169,7 +188,7 @@ match:GetAttributeChangedSignal("Phase"):Connect(function()
 	if match:GetAttribute("Phase")~="Active" or not playing() or player:GetAttribute("Practicing") then return end
 	show("GO!")
 	burst(Color3.fromRGB(56,242,255))
-	note(1.75)
+	note(1,false,"Win")
 end)
 -- A soft cue for every new wave, a sharp one when it is your own floor.
 match:GetAttributeChangedSignal("Wave"):Connect(function()
@@ -177,26 +196,26 @@ match:GetAttributeChangedSignal("Wave"):Connect(function()
 end)
 player:GetAttributeChangedSignal("InDanger"):Connect(function()
 	if not player:GetAttribute("InDanger") then return end
-	note(2)
-	task.delay(0.12,function() note(2) end)
+	note(1,false,"Warn")
+	task.delay(0.12,function() note(1.15,false,"Warn") end)
 end)
 player:GetAttributeChangedSignal("Copying"):Connect(function()
 	if player:GetAttribute("Copying") then
-		note(1.5)
+		note(1,false,"CopyOn")
 		burst(Color3.fromRGB(122,242,229))
-	else note(0.65) end
+	else note(1,false,"CopyOff") end
 end)
 player:GetAttributeChangedSignal("PracticeStep"):Connect(function()
 	if (player:GetAttribute("PracticeStep") or 1)>1 then
-		note(1.3)
-		task.delay(0.13,function() note(1.7) end)
+		note(1,false,"Gift")
+		task.delay(0.13,function() note(1.15,false,"Gift") end)
 	end
 end)
 player:GetAttributeChangedSignal("Eliminated"):Connect(function()
 	if not player:GetAttribute("Eliminated") then return end
 	show("OUT!")
-	note(0.8)
-	task.delay(0.16,function() note(0.5) end)
+	note(1,false,"Out")
+	task.delay(0.16,function() note(0.85,false,"Out") end)
 end)
 local function chord(tones: {number})
  for i,pitch in tones do task.delay((i-1)*.115,function() note(pitch) end) end
@@ -204,10 +223,10 @@ end
 root:WaitForChild("Results").OnClientEvent:Connect(function(list)
  for _,row in list do
   if row.id==player.UserId then
-   if row.winner then chord({1,1.26,1.5,2,1.5,2}) else chord({1,.94,1.18}) end
+   if row.winner then chord({1,1.26,1.5,2,1.5,2}) note(1,false,"Win") else chord({1,.94,1.18}) end
   end
  end
 end)
 root:WaitForChild("TrailShop").OnClientEvent:Connect(function(result)
- if result=="Claimed" then chord({1,1.3,1.67,2}) burst(Color3.fromRGB(255,189,26)) end
+ if result=="Claimed" then chord({1,1.3,1.67,2}) note(1,false,"Gift") burst(Color3.fromRGB(255,189,26)) end
 end)

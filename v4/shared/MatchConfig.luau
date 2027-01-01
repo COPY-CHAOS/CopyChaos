@@ -37,6 +37,14 @@ local Variations: { [string]: Variation } = {
 		copyPoints = 1,
 		copyPointCap = 40,
 	},
+	CopyChaos = {
+		name = "Copy Chaos",
+		rule = "Faster hazards AND copy rewards. Move while copying a player for up to 60 bonus points!",
+		duration = 150,
+		hazardRate = 1.2,
+		copyPoints = 1,
+		copyPointCap = 60,
+	},
 }
 
 return table.freeze({
@@ -66,7 +74,7 @@ return table.freeze({
 
 	Variations = Variations,
 	-- Rounds step through this list so players can see what is coming next.
-	Rotation = { "Standard", "CopyChallenge", "Standard", "HazardRush" },
+	Rotation = { "Standard", "CopyChallenge", "Standard", "CopyChaos", "HazardRush" },
 
 	Hazards = {
 		TileWarning = 1.6,
@@ -125,5 +133,39 @@ return table.freeze({
 		{ label = "300 coins", coins = 300 },
 		{ label = "Cheer", emote = "Cheer", xp = 100 },
 		{ label = "500 coins + 500 XP", coins = 500, xp = 500 },
+	},
+
+	-- In-round events. Every event respects progress (0..1 of the round), never fires before GO,
+	-- and always telegraphs before it matters. Lightning warns a real floor cell, so the same
+	-- orange-cell escape language applies everywhere else.
+	Events = {
+		LightningFrom = 0.25,
+		LightningInterval = 7.5,
+		LightningLead = 1.6,
+		LightningGone = 2.5,
+		LightningTargets = 2,
+		FrenzyWindows = { 0.30, 0.62 },
+		FrenzyLength = 8,
+		WindFrom = 0.15,
+		WindIntervalMin = 22,
+		WindIntervalMax = 32,
+		WindLength = 2.6,
+		-- Acceleration in studs per second squared; well inside the anti-cheat allowance.
+		WindAccel = 18,
+		WindTravelBonus = 22,
+		LavaSurgeAt = 0.55,
+		LavaSurgeWarn = 2.4,
+		SuddenDeathAt = 0.85,
+		SuddenDeathWarn = 3.5,
+		SkySurgeAt = { 0.35, 0.70 },
+		SkySurgeLength = 5,
+		-- Share of gravity cancelled, weaker than Sky Islands so all maps stay playable.
+		SkySurgeLift = 0.45,
+		CoinRingFrom = 0.20,
+		CoinRingInterval = 45,
+		CoinRingLength = 12,
+		CoinRingPay = 15,
+		CoinRingXp = 5,
+		CoinRingMaxClaims = 3,
 	},
 })

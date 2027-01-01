@@ -41,6 +41,8 @@ local SPECS: { [string]: { players: number, config: { [string]: string }, file: 
 		{ "Coins", "task.wait(attempt*2)", "task.wait(0.1)" },
 	} },
 	solo = { players = 1, config = { Countdown = "3", Prepare = "3", Intermission = "2" } },
+	-- A whole round with every event firing early. Added with the events system; not run yet.
+	events = { players = 1, config = { Countdown = "3", Prepare = "3", Intermission = "2", duration = "40", LightningFrom = "0.05", LightningInterval = "3", CoinRingFrom = "0.05", CoinRingInterval = "6", WindFrom = "0.05", WindIntervalMin = "2", WindIntervalMax = "3", WindLength = "2", LavaSurgeAt = "0.2", SuddenDeathAt = "0.5", ShrinkFrom = "0.75", ShrinkTo = "0.95" } },
 }
 
 local function studioPath(): string

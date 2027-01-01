@@ -235,3 +235,41 @@ Two full-length rounds at the shipped tuning gave a decided round (players out a
 - Whether it is fun and fair for a group. Self-steering clients show that rounds last and end, not how they feel.
 - More than four players at once. This PC does not have the memory for more clients.
 - Heavier packet loss than 0.5%.
+
+## 2027-01-01 — Local working-tree pass (nothing committed, nothing on GitHub)
+
+Requested by the owner: reference-repo downloads plus a large polish pass (audio, juice, CI, content). The `.reference/` clones of the five upstream repos are excluded via the sandbox-local `.git/info/exclude` (never committed). A stray local `.gitignore` commit `13fc66f` from earlier the same day was reverted; the branch was reset to `198e709` and every change below exists **only as uncommitted working-tree files**. GitHub is untouched.
+
+### Implemented (code-complete, untested in Studio)
+
+| Area | Change |
+| --- | --- |
+| Audio | Original CC0 chiptune SFX + 17 s loopable lobby theme synthesized with pure Python (`assets/audio/synth.py`, 12 WAVs). `v4/shared/SoundBank.luau` maps cue keys to asset ids with engine-file fallbacks. `Feedback.client.luau` routes Coin/Gift/CopyOn/CopyOff/Warn/Out/Win/UiClick/Countdown cues through it; lobby music switches to `MusicVolume` setting once a theme id is uploaded; 16-note test loop kept as fallback. Upload steps: `docs/AUDIO_UPLOAD.md`. |
+| Juice | New `v4/client/Juice.client.luau`: elimination red flash + FOV punch, win FOV kick + gold flash + GUI confetti (46 sprite particles), pulsing danger vignette driven by the existing `InDanger` attribute, GO! punch. `ReducedFX` respected throughout. |
+| Credits | New `v4/client/Credits.client.luau`: lobby-only CREDITS button + scrolling attribution panel covering the 4 UI-icon and 15 harbor-scenery assets plus original audio and platform fonts. |
+| New variation | `CopyChaos` in `MatchConfig` (150 s, hazardRate 1.2, copy points capped at 60); added to `Rotation`. Unit rules still pass and the warnings test now covers 4 variations. |
+| Badges | `v4/shared/BadgeConfig.luau` (all ids nil by default) + `v4/server/Badges.luau`; hooked into `MatchService.settle()` for FirstWin / Survivor / Podium. No-op until ids are set. `docs/BADGES.md`. |
+| Leaderboard | `v4/server/Leaderboard.luau` (OrderedDataStore `CopyChaosWinsV1`, pcall-guarded, 60 s cache, publishes top-5 into a `ReplicatedStorage.CopyChaosLeaderboard` folder) + lobby-only `TOP WINS` panel (`v4/client/Leaderboard.client.luau`). Hooked into `settle()`. |
+| CI | `.github/workflows/ci.yml` (ubuntu-latest: rokit install, lune unit rules, rojo build, artifact, Studio specs honestly skipped) + `scripts/check.sh` / `scripts/check.ps1`. `docs/CI.md`. |
+| Docs | `docs/AUDIO_UPLOAD.md`, `docs/BADGES.md`, `docs/CI.md`, `docs/LAUNCH.md`, `docs/PLAYTEST.md`. |
+
+### Verification evidence for this pass (honest)
+
+- `luau-compile --only-parse` (real Luau 0.751 built from source): **all 69 files parse clean**.
+- `luau-analyze --mode=strict` on the three new shared modules: **clean**.
+- `tests/unit/run` executed on the Luau VM via a shimmed `require`: **13/13 pass** (includes the CopyChaos variation).
+- `rojo build` **NOT run** (release binaries blocked in this sandbox); Studio integration specs **NOT run**. Nothing claims runtime behavior of the new client modules — they are parse-checked and hand-reviewed only. The committed `CopyTheMove_V4_Studio.rbxl` does NOT contain any of this; rebuild before Studio testing.
+- `ci.yml` cannot be executed here; the Rokit 1.2.0 asset names were verified via the GitHub API.
+
+### In-round events pass (same day, also uncommitted)
+
+Seven server-driven, telegraphed events (see [docs/EVENTS.md](docs/EVENTS.md)): Copy Frenzy (2x copy accrual), Lightning (targeted cell warn→drop), Wind Gust (world-space push + anti-cheat relax), Lava Surge (permanent outer-ring collapse at 55%), Sudden Death (same at 85%), Low Gravity surge, and a Coin Ring pickup (+15 coins for up to 3 players). Implementation: new `v4/server/RoundEvents.luau` (no threads; driven by the match loop), three new session methods (`WarnCellAt`, `CollapseOuterRing`, `RandomSolidPosition`) added to `ArenaTemplateService` delegating to new `FloorHazard` cells methods, `Events` tuning block in `MatchConfig`, `Coins.award` accepts the `CoinRing` kind, `MatchService` wires `Events.roundStart/roundEnd/step` and the frenzy multiplier + wind-aware travel refill, `Juice.client.luau` renders the banner and plays the mapped cue. A new Studio spec `tests/studio/specs/events.luau` (registered as `lune run tests/studio/run events`, 40 s compressed round, Solo) asserts the announcement pipeline and both permanent-collapse events; written but **never run**. Verification: Luau 0.751 parse-check of all 71 files clean; unit rules 13/13 pass; **no Studio/rojo run — behavior unverified**, including the targeted-lightning escape rule and wind force tuning. See docs/KNOWN_ISSUES.md for the full ledger.
+
+### Not done / needs the owner
+
+- Upload `assets/audio/*.wav` to Creator Hub and fill in `SoundBank.luau` (docs/AUDIO_UPLOAD.md). Until then the build sounds exactly as it did before.
+- Create the three badges and fill in `BadgeConfig.luau` (docs/BADGES.md).
+- Enable API access for OrderedDataStore on the live place (leaderboard panel shows "unavailable" otherwise).
+- Rebuild, then walk `docs/PLAYTEST.md` on Windows: open, 2-client Server & Clients, lobby CREDITS + TOP WINS buttons, GO!/OUT!/results feel, then a real private group playtest before any public flip.
+- `assets/store/` holds owner-selected concept art: `copychaos-icon.png`, `copychaos-thumbnail.png`, `copychaos-keyart.png` (picked 2027-01-01). They are concepts, not final marketing assets; see `docs/LAUNCH.md`.
+

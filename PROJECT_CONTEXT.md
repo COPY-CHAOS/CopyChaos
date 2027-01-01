@@ -90,3 +90,9 @@ Client scripts only present state and send requests. `Match` owns the round HUD,
 ### Data rules
 
 Every write is an `UpdateAsync` on the stored value, so a failed load can never overwrite a profile with defaults. Rewards carry a receipt and are retried every 30 seconds while the player stays, without paying twice. Unpublished Studio files use memory only, and published Studio sessions use a separate `_Studio` store. Never use the production store for test grants.
+
+## 2027-01-01 — Local polish pass (working tree only)
+
+An owner-requested pass added: original CC0 chiptune audio + `SoundBank`, a `Juice.client` screen-feel module, a lobby CREDITS screen, a `CopyChaos` variation (fast hazards + capped copy rewards), award-on-settle badges (`BadgeConfig`, no-op until ids are set), a top-wins OrderedDataStore leaderboard with a lobby panel, GitHub Actions CI plus `scripts/check.*`, and launch/audit docs under `docs/`. **None of this is committed or pushed; the GitHub repository is unchanged.** The `.reference/` upstream checkouts are excluded locally and are not part of the game. SoundBank falls back to engine files until Creator Hub uploads happen. See the DEVELOPMENT.md entry for exact verification status — Studio runtime behavior of the new modules is unverified. The committed `CopyTheMove_V4_Studio.rbxl` predates the pass; rebuild before any Studio session.
+
+Same pass also added seven in-round events (`docs/EVENTS.md`): Copy Frenzy, Lightning, Wind Gust, Lava Surge, Sudden Death, Low Gravity, Coin Ring — server-driven, telegraphed, untested in Studio. Still all uncommitted working-tree files.

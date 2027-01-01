@@ -15,6 +15,9 @@ local Placement = require(script.Parent.Placement)
 local Practice = require(script.Parent.Practice)
 local PracticeArena = require(script.Parent.PracticeArena)
 local Scoring = require(script.Parent.Scoring)
+local Badges = require(script.Parent.Badges)
+local Leaderboard = require(script.Parent.Leaderboard)
+local Events = require(script.Parent.RoundEvents)
 
 type Entrant = {
 	player: Player,
@@ -36,6 +39,8 @@ type Entrant = {
 	position: Vector3?,
 	checkedAt: number,
 	travel: number,
+	-- Server Wind Gusts push characters; the anti-cheat allowance relaxes while one blows.
+	windUntil: number,
 }
 type Round = {
 	serial: number,
@@ -188,9 +193,14 @@ local function settle(current: Round, roundSeconds: number)
 			if player.UserId ~= row.id or entrant.left or player.Parent ~= Players then continue end
 			local paid = row.coins > 0 or row.xp > 0
 			local ticket = if paid then Coins.award(player, "Round", current.serial, row.coins, row.xp) else nil
+			safely("badges", function() Badges.consider(player, row) end)
+			safely("leaderboard", function()
+				if row.winner then Leaderboard.recordWin(player.UserId) end
+			end)
 			results:FireClient(player, rows, ticket, info)
 		end
 	end
+	safely("leaderboard refresh", function() Leaderboard.refresh() end)
 end
 
 function Match.finish()
@@ -198,6 +208,7 @@ function Match.finish()
 	if not current then return end
 	-- Cleared first: nothing below can settle or pay the same round twice.
 	round = nil
+	safely("events cleanup", function() Events.roundEnd(current) end)
 	local roundSeconds = if current.active then os.clock() - (current.goAt) else 0
 	readyAt = os.clock() + config.Intermission
 	for character in lifts do land(character) end
@@ -276,6 +287,7 @@ local function launch(map: string, people: { Player })
 			position = nil,
 			checkedAt = 0,
 			travel = config.TravelBurst,
+			windUntil = 0,
 		}
 		current.total += 1
 		player:SetAttribute("InCopyChaosLobby", false)
@@ -295,6 +307,7 @@ local function begin(current: Round, now: number)
 	current.goAt = now
 	current.endsAt = now + current.variation.duration
 	current.arena.StartHazards({ rate = current.variation.hazardRate, random = Random.new() })
+	Events.roundStart(current, remote)
 	remote:SetAttribute("Seconds", nil)
 	remote:SetAttribute("EndsAt", workspace:GetServerTimeNow() + current.variation.duration)
 	remote:SetAttribute("Phase", "Active")
@@ -330,7 +343,8 @@ local function plausible(entrant: Entrant, part: BasePart, now: number): boolean
 	local position = part.Position
 	if previous then
 		local step = (position - previous) * Vector3.new(1, 0, 1)
-		local allowance = math.min(config.TravelBurst, entrant.travel + (now - entrant.checkedAt) * config.TravelSpeed)
+		local refill = config.TravelSpeed + ((if entrant.windUntil and now < entrant.windUntil then config.Events.WindTravelBonus else 0))
+		local allowance = math.min(config.TravelBurst, entrant.travel + (now - entrant.checkedAt) * refill)
 		entrant.travel = allowance - step.Magnitude
 		if entrant.travel < 0 then
 			entrant.travel = config.TravelBurst / 2
@@ -351,7 +365,8 @@ local function updateCopyBonus(current: Round, entrant: Entrant, part: BasePart,
 	if not target or not target:IsA("Player") or age < config.Scoring.MinimumLinkSeconds then return end
 	local velocity = part.AssemblyLinearVelocity
 	if Vector3.new(velocity.X, 0, velocity.Z).Magnitude < config.Scoring.MinimumCopySpeed then return end
-	if Copy.isMirroring(entrant.player) then entrant.copySeconds += dt end
+	local frenzy = if Events.frenzyActive(current) then 2 else 1
+	if Copy.isMirroring(entrant.player) then entrant.copySeconds += dt * frenzy end
 end
 
 local function updateRound(current: Round, now: number, dt: number)
@@ -390,6 +405,7 @@ local function updateRound(current: Round, now: number, dt: number)
 		if current.arena.Step(elapsed, elapsed / current.variation.duration) then
 			remote:SetAttribute("Wave", (remote:GetAttribute("Wave") or 0) + 1)
 		end
+		safely("round events", function() Events.step(current, elapsed, elapsed / current.variation.duration, now, dt) end)
 	end
 
 	local alive = #survivors(current)

@@ -1,5 +1,13 @@
 # Copy the Move handover
 
+Updated 2027-01-01. Read this first, then the December entry.
+
+- **GitHub is unchanged.** Everything from 2027-01-01 exists only as uncommitted working-tree files on this branch (top commit is still `198e709`). Do not assume any of it is on the remote.
+- **Rebuild before any Studio session:** `rojo build v4.project.json --output CopyTheMove_V4_Studio.rbxl`. The committed `.rbxl` predates all of this work.
+- New docs index in `docs/`: [EVENTS](docs/EVENTS.md), [KNOWN_ISSUES](docs/KNOWN_ISSUES.md), [AUDIO_UPLOAD](docs/AUDIO_UPLOAD.md), [BADGES](docs/BADGES.md), [CI](docs/CI.md), [LAUNCH](docs/LAUNCH.md), [PLAYTEST](docs/PLAYTEST.md). Start with KNOWN_ISSUES.
+- In-round events shipped (Copy Frenzy, Lightning, Wind Gust, Lava Surge, Sudden Death, Low Gravity, Coin Ring) — **never run in Studio**. New unrun Studio spec: `lune run tests/studio/run events`. Unit rules: 13/13. Everything else from 2027-01-01 (audio, juice, credits, leaderboard, badges, CI) is likewise parse-checked and unverified at runtime.
+- The 469-check Windows evidence at the bottom covers **only** the 2026-12-31 build. That is the last code anyone has seen run.
+
 Updated 2026-12-23. Start here for V4. The original prototype handover is kept below.
 
 ## Current state
