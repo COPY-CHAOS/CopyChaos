@@ -4,6 +4,13 @@
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
 $fail = $false
+if (Get-Command python -ErrorAction SilentlyContinue) {
+    Write-Host "== require-graph lint =="
+    python scripts/check-requires.py .
+    if ($LASTEXITCODE -ne 0) { $fail = $true }
+} else {
+    Write-Host "SKIP require-graph lint (python not on PATH - run 'python scripts/check-requires.py .')" -ForegroundColor Yellow
+}
 
 if (Get-Command lune -ErrorAction SilentlyContinue) {
     Write-Host "== lune run tests/unit/run =="

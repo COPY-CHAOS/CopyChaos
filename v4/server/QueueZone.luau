@@ -1,7 +1,12 @@
 --!strict
 local Zone = {}
-function Zone.create(lobby: Model): (Part, TextLabel)
-	local mat = lobby:WaitForChild("LaunchCourt"):WaitForChild("Mat") :: BasePart
+function Zone.create(lobby: Model): (Part?, TextLabel?)
+	local launch = lobby:WaitForChild("LaunchCourt", 10)
+	local mat = if launch then launch:WaitForChild("Mat", 10) else nil
+	if not launch or not mat then
+		warn("QueueZone: Lobby is missing LaunchCourt.Mat. Match queue disabled. Rebuild the place or restore v4/Lobby.rbxm.")
+		return nil, nil
+	end
 	local width, depth = mat.Size.X-2, mat.Size.Z-2
 	local function panel(name: string, x: number, z: number, w: number, d: number, border: boolean): Part
 		local part = Instance.new("Part")

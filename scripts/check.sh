@@ -6,6 +6,9 @@ set -e
 cd "$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)"
 
 fail=0
+echo "== require-graph lint =="
+python3 scripts/check-requires.py . || fail=1
+
 if command -v lune >/dev/null 2>&1; then
   echo "== lune run tests/unit/run =="
   lune run tests/unit/run || fail=1

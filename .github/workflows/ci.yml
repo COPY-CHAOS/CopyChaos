@@ -61,6 +61,9 @@ jobs:
           lune --version || true
           luau-lsp --version || true
 
+      - name: Require-graph lint (python, deterministic)
+        run: python3 scripts/check-requires.py .
+
       - name: Unit rules (deterministic, no Roblox runtime)
         run: |
           export PATH="$HOME/.rokit/bin:$PATH"
