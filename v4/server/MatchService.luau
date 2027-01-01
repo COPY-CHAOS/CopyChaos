@@ -438,9 +438,18 @@ local function bind(player: Player)
 end
 
 function Match.start()
+	-- The clients wait for MatchAction, Results and MatchNotice before rendering anything.
+	-- Parent them before any of the riskier startup work so a failure below can never
+	-- silently blank the whole HUD again.
+	results.Parent = root
+	notice.Parent = root
+	remote.Parent = root
 	Placement.start()
 	PracticeArena.run()
 	local zone, title = Zone.create(workspace.Lobby)
+	if not zone then
+		warn("MatchService: queue pad missing, match queue disabled. Fix Lobby.LaunchCourt.Mat (see Output).")
+	end
 	local maps = {}
 	local folder = game.ServerStorage:FindFirstChild("CopyChaosArenaTemplates")
 	for _, id in config.Maps do
@@ -451,6 +460,7 @@ function Match.start()
 	remote:SetAttribute("Voting", #maps > 1)
 
 	local function inside(part: BasePart): boolean
+		if not zone then return false end
 		local p = zone.CFrame:PointToObjectSpace(part.Position)
 		return math.abs(p.X) <= zone.Size.X / 2 and math.abs(p.Z) <= zone.Size.Z / 2 and p.Y >= 0 and p.Y <= 13
 	end
@@ -523,11 +533,11 @@ function Match.start()
 			local slot = queue.join(player, now)
 			if slot then
 				outside[player] = nil
-				move(player, zone.CFrame * CFrame.new(((slot - 1) % 4 - 1.5) * 4, 0, (math.floor((slot - 1) / 4) - 1) * 4))
+				if zone then move(player, zone.CFrame * CFrame.new(((slot - 1) % 4 - 1.5) * 4, 0, (math.floor((slot - 1) / 4) - 1) * 4)) end
 			end
 		elseif action == "Leave" and queue.contains(player) then
 			queue.leave(player)
-			move(player, zone.CFrame * CFrame.new(0, 0, zone.Size.Z / 2 + 5))
+			if zone then move(player, zone.CFrame * CFrame.new(0, 0, zone.Size.Z / 2 + 5)) end
 		elseif action == "Vote" and typeof(id) == "string" and #id <= 32 and inside(part) then
 			queue.vote(player, id, now)
 		end
@@ -538,7 +548,7 @@ function Match.start()
 		if now < readyAt then
 			remote:SetAttribute("Seconds", math.ceil(readyAt - now))
 			remote:SetAttribute("Summary", "Next round soon")
-			title.Text = "ROUND OVER\nNext match in " .. math.ceil(readyAt - now) .. "s"
+			if title then title.Text = "ROUND OVER\nNext match in " .. math.ceil(readyAt - now) .. "s" end
 			return
 		end
 		for _, player in Players:GetPlayers() do
@@ -563,7 +573,7 @@ function Match.start()
 		remote:SetAttribute("Phase", if seconds then "Countdown" else "Waiting")
 		remote:SetAttribute("Seconds", seconds)
 		remote:SetAttribute("Summary", summary)
-		title.Text = "JOIN MATCH\n" .. summary
+		if title then title.Text = "JOIN MATCH\n" .. summary end
 		if seconds ~= 0 then return end
 
 		-- No yields from the final occupancy check through commit or rollback.
@@ -587,7 +597,7 @@ function Match.start()
 		remote:SetAttribute("Seconds", config.Prepare)
 		announceCounts(current)
 		remote:SetAttribute("Phase", "Prepare")
-		title.Text = config.Names[map] .. "\nMatch in progress"
+		if title then title.Text = config.Names[map] .. "\nMatch in progress" end
 	end
 
 	local elapsed = 0
@@ -600,9 +610,6 @@ function Match.start()
 		if round then updateRound(round, now, step) else updateQueue(now) end
 	end)
 
-	results.Parent = root
-	notice.Parent = root
-	remote.Parent = root
 end
 
 -- Read-only snapshot for Studio tests.

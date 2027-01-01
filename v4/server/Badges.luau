@@ -4,7 +4,8 @@
 -- must never break results, so each call is pcall'd and nil ids no-op.
 local BadgeService = game:GetService("BadgeService")
 local Players = game:GetService("Players")
-local ids = require(script.Parent.Parent.Shared.BadgeConfig)
+local root = game:GetService("ReplicatedStorage").CopyChaos
+local ids = require(root.Shared.BadgeConfig)
 
 local Badges = {}
 
