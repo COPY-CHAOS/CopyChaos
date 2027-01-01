@@ -156,18 +156,57 @@ local bannerScale = Instance.new("UIScale", eventBanner)
 bannerScale.Scale = 1
 eventBanner.Parent = gui
 
+-- Critical events get a lingering accent line, dangerous colors and a longer hold.
+local accent = Instance.new("Frame")
+accent.Name = "EventAccent"
+accent.AnchorPoint = Vector2.new(0.5, 0)
+accent.Position = UDim2.fromScale(0.5, 0)
+accent.Size = UDim2.new(1, 0, 0, 6)
+accent.BackgroundColor3 = Color3.fromRGB(255, 198, 41)
+accent.BackgroundTransparency = 1
+accent.BorderSizePixel = 0
+accent.ZIndex = 6
+accent.Parent = gui
+
+local function accentFor(text: string): (Color3, boolean)
+	if text:find("LAVA") or text:find("SUDDEN") then
+		return Color3.fromRGB(255, 72, 56), true
+	elseif text:find("LIGHTNING") or text:find("WIND") then
+		return Color3.fromRGB(255, 149, 64), true
+	elseif text:find("FRENZY") then
+		return Color3.fromRGB(48, 226, 255), false
+	elseif text:find("GRAVITY") then
+		return Color3.fromRGB(190, 160, 255), false
+	else
+		return Color3.fromRGB(255, 198, 41), false
+	end
+end
+
+-- Queue events so a sudden-death beat never gets swallowed by a simultaneous lightning cue.
+local bannerQueue: { { text: string, sound: string?, critical: boolean } } = {}
+local bannerBusy = false
 local eventToken = 0
-local function showEventBanner(text: string, soundKey: string?)
+local function pumpBanner()
+	if bannerBusy or #bannerQueue == 0 then return end
+	bannerBusy = true
+	local item = table.remove(bannerQueue, 1) :: any
+	local text: string = item.text
+	local hold = item.critical and 3.4 or 2.4
 	eventToken += 1
 	local token = eventToken
+	local color = accentFor(text)
 	eventBanner.Text = text
-	if text:find("LAVA") or text:find("SUDDEN") or text:find("LIGHTNING") then
-		eventBanner.TextColor3 = Color3.fromRGB(255, 96, 64)
-	elseif text:find("FRENZY") then
-		eventBanner.TextColor3 = Color3.fromRGB(48, 226, 255)
-	else
-		eventBanner.TextColor3 = Color3.fromRGB(255, 198, 41)
+	eventBanner.TextColor3 = color
+	accent.BackgroundColor3 = color
+	local function pulseAccent()
+		if reduced() then
+			accent.BackgroundTransparency = 0.35
+			return
+		end
+		accent.BackgroundTransparency = 0.15
+		Tween:Create(accent, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 0.85 }):Play()
 	end
+	pulseAccent()
 	if reduced() then
 		bannerScale.Scale = 1
 	else
@@ -176,8 +215,8 @@ local function showEventBanner(text: string, soundKey: string?)
 	end
 	eventBanner.Visible = true
 	eventBanner.TextTransparency = 0
-	if soundKey then
-		local id, speed = soundBank.resolve(soundKey, false)
+	if item.sound then
+		local id, speed = soundBank.resolve(item.sound, false)
 		local gain = player:GetAttribute("SFXVolume") or 0.25
 		if gain > 0 then
 			local debris = game:GetService("Debris")
@@ -191,14 +230,23 @@ local function showEventBanner(text: string, soundKey: string?)
 			debris:AddItem(sound, 3)
 		end
 	end
-	task.delay(2.4, function()
+	task.delay(hold, function()
 		if token ~= eventToken then return end
 		Tween:Create(eventBanner, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
+		Tween:Create(accent, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
 		task.delay(0.35, function()
 			if token ~= eventToken then return end
 			eventBanner.Visible = false
+			bannerBusy = false
+			pumpBanner()
 		end)
 	end)
+end
+
+local function showEventBanner(text: string, soundKey: string?)
+	local _, critical = accentFor(text)
+	table.insert(bannerQueue, { text = text, sound = soundKey, critical = critical } :: any)
+	pumpBanner()
 end
 
 local matchAction = root:WaitForChild("MatchAction")
