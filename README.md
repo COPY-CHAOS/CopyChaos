@@ -90,8 +90,9 @@ Everything above this section describes the original prototype in `src/`, kept f
 1. **Queue.** Tap PLAY or stand on the launch pad. Two players start a 30 second map vote (one is enough in Studio).
 2. **Get ready.** Six seconds on your pad. Nobody can go out yet.
 3. **Survive.** Orange floor is about to drop. From 40% of the round the outer rings turn red and never come back. Decks, bridges, crates and the moving platform are safe for 8 seconds only.
-4. **Copy.** Pick a player within 30 studs and tap Copy to mirror their steps, running and jumps from your own spot. Disconnect at any time.
-5. **Finish.** The last player standing wins. If time runs out, everybody left shares first place. Players who are out can watch the survivors or return to the lobby.
+4. **Events.** Mid-round chaos, announced on screen: **Lightning** strikes the cells you're standing on (1.6 s warning), **Wind Gusts** shove everyone sideways, **Low Gravity** surges, **Copy Frenzy** pays double copy points, **Lava Surge** and **Sudden Death** collapse outer rings for good, and a **Coin Ring** spawns for fast hands (+15 coins each for the first 3). Full spec: [docs/EVENTS.md](docs/EVENTS.md).
+5. **Copy.** Pick a player within 30 studs and tap Copy to mirror their steps, running and jumps from your own spot. Disconnect at any time.
+6. **Finish.** The last player standing wins. If time runs out, everybody left shares first place. Players who are out can watch the survivors or return to the lobby.
 
 ### Scoring and rewards
 
@@ -103,16 +104,18 @@ Everything above this section describes the original prototype in `src/`, kept f
 
 Three points make one XP. Placement pays only if somebody finished below you. Copying itself never earns anything.
 
-Rounds rotate through Standard Survival, Copy Challenge (slower hazards), Standard Survival and Hazard Rush (faster hazards, 2 minutes). The vote screen shows which is next.
+Rounds rotate through Standard Survival, Copy Challenge (slower hazards), Standard Survival, Copy Chaos (faster hazards, copy points capped at 60) and Hazard Rush (faster hazards, 2 minutes). The vote screen shows which is next.
 
 ### Tests
 
 ```powershell
 rokit install
 lune run tests/unit/run
-lune run tests/studio/run lifecycle copy chain solo arena neon sky shrink saving taps clicks speed
+lune run tests/studio/run lifecycle copy chain solo arena neon sky shrink saving taps clicks speed events
 lune run tests/studio/run phone bigphone tablet copylag chainlag lifecyclelag
 lune run tests/studio/run fullround
 ```
 
-The first is instant. The others open real Roblox Studio sessions with one, two or four clients, one after another: about 11, 7 and 5 minutes. Leave Studio closed while they run. The lag specs change your Studio network simulation settings and put them back at the end; if a run is interrupted, the next run restores them first. See [DEVELOPMENT.md](DEVELOPMENT.md#v4-playable-beta--2026-12-23) for results and [HANDOVER.md](HANDOVER.md) to continue development.
+The first is instant. The others open real Roblox Studio sessions with one, two or four clients, one after another: about 11, 7 and 5 minutes. Leave Studio closed while they run. The lag specs change your Studio network simulation settings and put them back at the end; if a run is interrupted, the next run restores them first. See [DEVELOPMENT.md](DEVELOPMENT.md#v4-playable-beta--2026-12-23) for results and [HANDOVER.md](HANDOVER.md) to continue development. The `events` spec was added on 2027-01-01 together with the in-round events system and has **not been run yet**.
+
+Continuous integration lives in `.github/workflows/ci.yml`: the Linux runner does the unit rules and a place build, and it prints a notice that the Studio specs are skipped rather than claiming they pass. `scripts/check.ps1` / `scripts/check.sh` do the same locally. See [docs/CI.md](docs/CI.md). Design docs, the launch checklist, audio upload, badges and the events specification live in `docs/`: [EVENTS](docs/EVENTS.md) · [LAUNCH](docs/LAUNCH.md) · [PLAYTEST](docs/PLAYTEST.md) · [AUDIO_UPLOAD](docs/AUDIO_UPLOAD.md) · [BADGES](docs/BADGES.md) · [KNOWN_ISSUES](docs/KNOWN_ISSUES.md).

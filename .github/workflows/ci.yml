@@ -1,0 +1,86 @@
+name: ci
+
+# Quality gate for COPY CHAOS. Mirrors what a developer runs locally:
+# rojo build + deterministic unit rules. Studio integration specs need a real
+# Roblox Studio (Windows/macOS only) and are SKIPPED here on purpose — the
+# gate never reports a pass for tests it did not run. Run tests/studio on a
+# Windows machine before release (see docs/PLAYTEST.md).
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: build + unit rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install curl + unzip (rokit needs them)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends curl unzip
+
+      - name: Cache Rokit tool storage
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.rokit/tool-storage
+            ~/.rokit/bin
+          key: rokit-${{ runner.os }}-${{ hashFiles('rokit.toml') }}
+          restore-keys: rokit-${{ runner.os }}-
+
+      - name: Install pinned tools from rokit.toml
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSfL https://github.com/rojo-rbx/rokit/releases/download/v1.2.0/rokit-1.2.0-linux-x86_64.zip -o /tmp/rokit.zip
+          unzip -o /tmp/rokit.zip -d /tmp/rokit-bin
+          sudo install -m 0755 "$(find /tmp/rokit-bin -type f -name rokit | head -1)" /usr/local/bin/rokit
+          export PATH="$HOME/.rokit/bin:$PATH"
+          rokit trust rojo-rbx/rojo
+          rokit trust lune-org/lune
+          rokit trust JohnnyMorganz/luau-lsp
+          rokit install
+          echo "$HOME/.rokit/bin" >> "$GITHUB_PATH"
+
+      - name: Show tool versions
+        run: |
+          export PATH="$HOME/.rokit/bin:$PATH"
+          rojo --version || true
+          lune --version || true
+          luau-lsp --version || true
+
+      - name: Unit rules (deterministic, no Roblox runtime)
+        run: |
+          export PATH="$HOME/.rokit/bin:$PATH"
+          lune run tests/unit/run
+
+      - name: Build the V4 place
+        run: |
+          export PATH="$HOME/.rokit/bin:$PATH"
+          rojo build v4.project.json --output CopyTheMove_V4_CI.rbxl
+          ls -la CopyTheMove_V4_CI.rbxl
+
+      - name: Studio integration specs are not run in CI
+        run: |
+          echo "::notice::tests/studio requires Roblox Studio (Windows/macOS). It is not run on ubuntu-latest and is NOT reported as passing. See docs/PLAYTEST.md."
+
+      - name: Upload place build artifact (never published)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: place-build
+          path: CopyTheMove_V4_CI.rbxl
+          retention-days: 7
+          if-no-files-found: ignore

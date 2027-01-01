@@ -1,5 +1,11 @@
 # COPY CHAOS agent instructions
 
+## 2027-01-01 addendum (local working tree, uncommitted)
+
+V4 scope is approved (see HANDOVER.md); the prototype-only "small and modular" limits below apply solely to the legacy `src/` prototype, not to `v4/`. Approved additions this pass: the seven in-round events (`docs/EVENTS.md`), `SoundBank`, `Juice`, lobby Credits and TOP WINS leaderboard, Badges, `scripts/check.*` and CI. Hard rules unchanged and still binding in `v4/`: server authority, validate every remote, Disconnect priority over cooldowns, no teleported followers, `--!strict`, explicit types, no merging to `main` without explicit owner direction and green Studio evidence, and report only checks that actually ran.
+
+Working-tree state: nothing from 2027-01-01 is committed; `.reference/` upstream clones are excluded locally and must stay out of the game. Studio behavior of everything in this pass is unverified — say so if you touch it.
+
 ## Project goal and constraints
 
 COPY CHAOS is a Roblox multiplayer party game. The current prototype is a floating arena for up to 12 players. Players select a nearby target, copy that player's movement direction from their own location, and can disconnect at any time.

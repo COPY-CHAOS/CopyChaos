@@ -325,6 +325,24 @@ function ArenaTemplateService.create(templateName: string, targetPivot: CFrame, 
 		return part.Parent == layout.grid.folder or table.find(layout.tiles, part :: BasePart) ~= nil
 	end
 
+	-- Aimed events (lightning): warn the solid cell under a world point, if any.
+	function session.WarnCellAt(point: Vector3, elapsed: number, leadSeconds: number, goneFor: number): boolean
+		if destroyed or not floorHazard then return false end
+		return floorHazard.warnAt(point, elapsed, leadSeconds, goneFor)
+	end
+
+	-- Flatten the outermost remaining solid ring for good (Lava Surge, Sudden Death).
+	function session.CollapseOuterRing(elapsed: number, warnSeconds: number): boolean
+		if destroyed or not floorHazard then return false end
+		return floorHazard.collapseOuterRing(elapsed, warnSeconds)
+	end
+
+	-- Surface position of a random solid cell, for the Coin Ring event.
+	function session.RandomSolidPosition(random: Random): Vector3?
+		if destroyed or not floorHazard then return nil end
+		return floorHazard.randomSolidPosition(random)
+	end
+
 	function session.FloorCounts(): { [string]: number }?
 		return if floorHazard then floorHazard.counts() else nil
 	end
